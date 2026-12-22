@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { call } from './client'
 import { convert, FORMATS, styleName, uniqueNames, type Format, type JsonShape, type NameStyle, type Options } from './convert'
 import { Icon } from './Icon'
-import { extract, type Table } from './table'
+import { extract, plural, type Table } from './table'
 
 interface Props {
   table: Table
@@ -67,7 +67,7 @@ export function ConvertPanel({ table, cols, rows, name, onClose }: Props) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(convert(build(max), format as Exclude<Format, 'excel'>, opts))
-      say(`Copied ${max.toLocaleString('en-US')} rows`)
+      say(`Copied ${plural(max, 'row')}`)
     } catch {
       say('The browser blocked copying. Use Download instead.')
     }
@@ -182,7 +182,7 @@ export function ConvertPanel({ table, cols, rows, name, onClose }: Props) {
             {preview || (used.length ? 'No rows to convert.' : 'Tick at least one column.')}
           </pre>
           <footer>
-            <span role="status">{status || (ready ? `${max.toLocaleString('en-US')} rows, ${used.length} columns.${max > PREVIEW_ROWS ? ` Preview shows the first ${PREVIEW_ROWS}.` : ''}` : '')}</span>
+            <span role="status">{status || (ready ? `${plural(max, 'row')}, ${plural(used.length, 'column')}.${max > PREVIEW_ROWS ? ` Preview shows the first ${PREVIEW_ROWS}.` : ''}` : '')}</span>
             {format !== 'excel' && (
               <button className="outline" disabled={!ready} onClick={copy}>
                 Copy

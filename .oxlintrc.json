@@ -1,0 +1,15 @@
+{
+  "plugins": ["typescript", "react", "jsx-a11y", "oxc"],
+  "categories": { "correctness": "error", "suspicious": "error" },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "react/react-in-jsx-scope": "off",
+    "react/exhaustive-effect-dependencies": "off",
+    "react/memo-dependencies": "off",
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "jsx-a11y/no-noninteractive-tabindex": "off"
+  },
+  "overrides": [{ "files": ["e2e/**"], "rules": { "react/rules-of-hooks": "off" } }],
+  "ignorePatterns": ["dist"]
+}

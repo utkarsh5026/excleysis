@@ -225,3 +225,5 @@ __marimo__/
 # Node
 node_modules/
 *.tsbuildinfo
+test-results/
+playwright-report/

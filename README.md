@@ -1,5 +1,9 @@
 # Excleysis
 
+[![Site](https://github.com/utkarsh5026/excleysis/actions/workflows/site.yml/badge.svg)](https://github.com/utkarsh5026/excleysis/actions/workflows/site.yml)
+
+**[Open the site](https://utkarsh5026.github.io/excleysis/)**
+
 Open a spreadsheet, highlight the columns and rows you need, and take them out in another format. It is a static website with no backend: files are read inside the browser and never uploaded.
 
 ## Use it
@@ -17,9 +21,19 @@ npm install
 npm run dev
 ```
 
-`npm test` runs the tests. `npm run build` writes the site to `dist/`, which any static host can serve.
+| Command | Does |
+|---|---|
+| `npm run lint` | Looks for likely bugs |
+| `npm run typecheck` | Checks types |
+| `npm test` | Unit tests |
+| `npm run build` | Writes the site to `dist/`, which any static host can serve |
+| `npm run e2e` | Tests the built site in a browser (first time: `npx playwright install chromium`) |
 
-Every change to `main` is tested and published to GitHub Pages by `.github/workflows/site.yml`. The repository's Pages source must be set to **GitHub Actions**.
+### Publishing
+
+Pull requests run every check above. A push to `main` runs them again, publishes the tested build to GitHub Pages, then runs the browser tests against the live site. See `.github/workflows/site.yml`.
+
+Dependabot proposes updates every Monday. It may not cover SheetJS (`xlsx`), which comes from the SheetJS site rather than npm, so check [its releases](https://cdn.sheetjs.com/) by hand.
 
 ## How it fits together
 
