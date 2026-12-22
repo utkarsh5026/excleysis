@@ -1,103 +1,106 @@
-/* Every color comes from these tokens. Light is the default; dark follows the system unless the reader picks a theme. */
+/* Every color comes from these tokens. Light is the default; dark follows the system unless the reader picks a theme.
+   Text (--ink) and filled buttons (--fill) are separate, so buttons stand out by color rather than by being dark. */
 :root {
   color-scheme: light;
-  --bg: #fff;
-  --surface: #fff;
-  --panel: #fafaf8;
-  --hover: #ededea;
-  --wash: #f3f3f0;
-  --ink: #16181d;
-  --ink-hover: #33363e;
-  --on-ink: #fff;
-  --soft: #5a5d64;
-  --line: #e3e3df;
-  --row-line: #eeeeea;
-  --edge: #c9c9c3;
-  --tint: #16181d14;
-  --tint-strong: #16181d1a;
-  --bars: #b9b9b3;
-  --mark: #ffe45c;
-  --mark-soft: #fff9d6;
-  --mark-strong: #fff0a3;
-  --mark-edge: #dcc94f;
+  --bg: #fafcf9;
+  --surface: #fafcf9;
+  --panel: #f1f5f0;
+  --hover: #e8ebe8;
+  --wash: #eef1ee;
+  --ink: #30403a;
+  --soft: #5f6f67;
+  --fill: #3f6f5b;
+  --fill-hover: #3d6856;
+  --on-fill: #f6fbf8;
+  --line: #e0e4e0;
+  --row-line: #ecefec;
+  --edge: #c1c7c4;
+  --tint: #30403a14;
+  --tint-strong: #30403a1f;
+  --bars: #b9c0bc;
+  --mark: #cfe6d3;
+  --mark-soft: #eaf4eb;
+  --mark-strong: #dbecde;
+  --mark-edge: #a7bdad;
+  --mark-ink: #27463a;
   --error: #a3180b;
   --error-bg: #fdecea;
-  --code-bg: #1c1e24;
-  --code-ink: #f1f1ec;
-  --shadow: #16181d2e;
-  --scrim: #16181d80;
+  --code-bg: #f0f3ef;
+  --code-ink: #30403a;
+  --shadow: #30403a29;
+  --scrim: #30403a61;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: #121317;
-    --surface: #1e2026;
-    --panel: #1a1c21;
-    --hover: #2a2d35;
-    --wash: #24262d;
-    --ink: #ecece6;
-    --ink-hover: #d2d2cb;
-    --on-ink: #121317;
-    --soft: #a4a7ae;
-    --line: #2c2f37;
-    --row-line: #22252b;
-    --edge: #464a54;
-    --tint: #ecece614;
-    --tint-strong: #ecece61f;
-    --bars: #4f535d;
-    --mark: #f2d64b;
-    --mark-soft: #3b3416;
-    --mark-strong: #544a1a;
-    --mark-edge: #8a7a2a;
+    --bg: #1d2421;
+    --surface: #262d2a;
+    --panel: #232b28;
+    --hover: #2d3431;
+    --wash: #282f2c;
+    --ink: #d0dad4;
+    --soft: #94a39b;
+    --fill: #8fc0a8;
+    --fill-hover: #98c4ae;
+    --on-fill: #1b2b24;
+    --line: #343c38;
+    --row-line: #2a312e;
+    --edge: #4f5753;
+    --tint: #d0dad414;
+    --tint-strong: #d0dad41f;
+    --bars: #565e5a;
+    --mark: #34513f;
+    --mark-soft: #26352c;
+    --mark-strong: #2e4437;
+    --mark-edge: #5b7364;
+    --mark-ink: #d9ecdf;
     --error: #ff8f80;
     --error-bg: #3a1b18;
-    --code-bg: #0c0d10;
-    --code-ink: #ecece6;
-    --shadow: #00000099;
-    --scrim: #000000a6;
+    --code-bg: #262d2a;
+    --code-ink: #d0dad4;
+    --shadow: #00000066;
+    --scrim: #00000080;
   }
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #121317;
-  --surface: #1e2026;
-  --panel: #1a1c21;
-  --hover: #2a2d35;
-  --wash: #24262d;
-  --ink: #ecece6;
-  --ink-hover: #d2d2cb;
-  --on-ink: #121317;
-  --soft: #a4a7ae;
-  --line: #2c2f37;
-  --row-line: #22252b;
-  --edge: #464a54;
-  --tint: #ecece614;
-  --tint-strong: #ecece61f;
-  --bars: #4f535d;
-  --mark: #f2d64b;
-  --mark-soft: #3b3416;
-  --mark-strong: #544a1a;
-  --mark-edge: #8a7a2a;
+  --bg: #1d2421;
+  --surface: #262d2a;
+  --panel: #232b28;
+  --hover: #2d3431;
+  --wash: #282f2c;
+  --ink: #d0dad4;
+  --soft: #94a39b;
+  --fill: #8fc0a8;
+  --fill-hover: #98c4ae;
+  --on-fill: #1b2b24;
+  --line: #343c38;
+  --row-line: #2a312e;
+  --edge: #4f5753;
+  --tint: #d0dad414;
+  --tint-strong: #d0dad41f;
+  --bars: #565e5a;
+  --mark: #34513f;
+  --mark-soft: #26352c;
+  --mark-strong: #2e4437;
+  --mark-edge: #5b7364;
+  --mark-ink: #d9ecdf;
   --error: #ff8f80;
   --error-bg: #3a1b18;
-  --code-bg: #0c0d10;
-  --code-ink: #ecece6;
-  --shadow: #00000099;
-  --scrim: #000000a6;
+  --code-bg: #262d2a;
+  --code-ink: #d0dad4;
+  --shadow: #00000066;
+  --scrim: #00000080;
 }
-/* Bright yellow stays bright in both themes, so whatever sits on it uses dark ink. */
+/* Text on the highlight color. */
 .bar, .convert > header, .drop, .head.picked, .row.picked .gutter, .recipe-list button[aria-current] {
-  --ink: #16181d;
-  --ink-hover: #33363e;
-  --on-ink: #fff;
-  --soft: #4a4c52;
-  --tint: #16181d14;
-  --tint-strong: #16181d1a;
+  --ink: var(--mark-ink);
+  --soft: var(--mark-ink);
   color: var(--ink);
 }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
-body { margin: 0; color: var(--ink); background: var(--bg); font: 14px/1.45 'Hanken Grotesk Variable', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+body { margin: 0; color: var(--ink); background: var(--bg); font: 14px/1.45 'IBM Plex Sans Variable', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 h1, h2, p, ul { margin: 0; padding: 0; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 0; }
@@ -106,10 +109,10 @@ button:disabled { opacity: 0.45; cursor: default; }
 mark { background: none; color: inherit; }
 
 input:not([type='checkbox']), select { height: 36px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--surface); min-width: 0; }
-input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var(--ink); flex: none; }
-.solid, .outline { min-height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--ink); font-weight: 600; white-space: nowrap; }
-.solid { background: var(--ink); color: var(--on-ink); }
-.solid:hover:enabled { background: var(--ink-hover); border-color: var(--ink-hover); }
+input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var(--fill); flex: none; }
+.solid, .outline { min-height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--ink) 55%, transparent); font-weight: 600; white-space: nowrap; }
+.solid { background: var(--fill); border-color: var(--fill); color: var(--on-fill); }
+.solid:hover:enabled { background: var(--fill-hover); border-color: var(--fill-hover); }
 .outline:hover:enabled { background: var(--tint); }
 .big { min-height: 52px; padding: 0 26px; font-size: 17px; }
 .plain { height: 36px; padding: 0 12px; border-radius: 8px; font-weight: 500; white-space: nowrap; }
@@ -126,7 +129,7 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 
 .welcome { min-height: 100%; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 24px; max-width: 900px; margin: 0 auto; padding: 48px 24px; font-size: 18px; }
 .welcome h1 { font-size: clamp(36px, 6.4vw, 72px); line-height: 1.3; letter-spacing: -0.03em; font-weight: 700; }
-.welcome mark { color: #16181d; background: linear-gradient(transparent 12%, var(--mark) 12% 92%, transparent 92%); padding: 0 0.12em; margin-left: -0.12em; }
+.welcome mark { color: var(--mark-ink); background: linear-gradient(transparent 12%, var(--mark) 12% 92%, transparent 92%); padding: 0 0.12em; margin-left: -0.12em; }
 .welcome p { max-width: 58ch; text-wrap: pretty; }
 .welcome .quiet { padding: 0; font-size: 15px; }
 .welcome-actions { display: flex; flex-wrap: wrap; gap: 12px; }
@@ -140,7 +143,7 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 .tab { display: flex; flex: none; align-items: center; border-radius: 8px; background: var(--wash); font-weight: 600; white-space: nowrap; }
 .tab > button:first-child { height: 36px; padding: 0 14px; }
 .tab-close { height: 36px; width: 30px; margin-left: -8px; display: grid; place-items: center; }
-.tab.on { background: var(--ink); color: var(--on-ink); }
+.tab.on { background: var(--fill); color: var(--on-fill); }
 .tab.on :focus-visible { outline-color: var(--mark); outline-offset: -3px; }
 
 .sheet { flex: 1; min-height: 0; display: flex; }
@@ -156,7 +159,7 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 .rail-name, .rail-about { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rail-name { font-weight: 600; margin-left: -4px; }
 .rail-name mark { padding: 1px 4px; border-radius: 3px; }
-.rail-item.picked mark { background: var(--mark); color: #16181d; }
+.rail-item.picked mark { background: var(--mark); color: var(--mark-ink); }
 .rail-about { font-size: 12px; color: var(--soft); }
 .bars { display: flex; align-items: flex-end; gap: 2px; height: 24px; }
 .bars i { width: 4px; background: var(--bars); }
@@ -166,7 +169,7 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 .search { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border-radius: 8px; background: var(--wash); color: var(--soft); }
 .search:focus-within { outline: 2px solid var(--ink); }
 .search input { border: 0; padding: 0; height: 100%; width: 150px; background: none; color: var(--ink); outline: 0; }
-.chip { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px 0 12px; border-radius: 16px; background: var(--ink); color: var(--on-ink); font-weight: 500; max-width: 320px; }
+.chip { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px 0 12px; border-radius: 16px; background: var(--fill); color: var(--on-fill); font-weight: 500; max-width: 320px; }
 .count { flex: 1; color: var(--soft); white-space: nowrap; }
 .header-row { display: flex; align-items: center; gap: 8px; color: var(--soft); white-space: nowrap; }
 .header-row input { width: 58px; color: var(--ink); }
@@ -184,7 +187,7 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 .head-name:hover { background: var(--mark-soft); }
 .head-menu { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; color: var(--soft); flex: none; }
 .head-menu:hover { background: var(--tint-strong); }
-.head-menu.active { background: var(--ink); color: var(--on-ink); }
+.head-menu.active { background: var(--fill); color: var(--on-fill); }
 .head.picked, .head.picked .head-name:hover { background: var(--mark); }
 .row { position: absolute; left: 0; border-bottom: 1px solid var(--row-line); }
 .cell { position: absolute; top: 0; height: 100%; padding: 0 12px; display: flex; align-items: center; white-space: nowrap; overflow: hidden; }
@@ -200,7 +203,7 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; background: var(--mark); }
 .bar .outline, .bar .solid { padding: 0 12px; }
-.bar-text { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; }
+.bar-text { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; }
 .bar-text strong { font-size: 17px; line-height: 1.3; }
 .bar-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -214,7 +217,7 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 .range label { display: grid; gap: 4px; font-weight: 500; }
 .segments { display: flex; padding: 3px; gap: 2px; border-radius: 9px; background: var(--wash); }
 .segments button { flex: 1; min-height: 34px; padding: 0 12px; border-radius: 7px; font-weight: 500; white-space: nowrap; }
-.segments button[aria-pressed='true'] { background: var(--ink); color: var(--on-ink); }
+.segments button[aria-pressed='true'] { background: var(--fill); color: var(--on-fill); }
 
 .convert { width: min(1080px, calc(100vw - 32px)); height: min(720px, calc(100dvh - 32px)); max-width: none; max-height: none; padding: 0; border: 0; border-radius: 14px; color: var(--ink); background: var(--bg); overflow: hidden; }
 .convert[open] { display: flex; flex-direction: column; }
@@ -236,7 +239,7 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 .options input, .options select { color: var(--ink); font-size: 14px; }
 .options .check { display: flex; align-items: center; gap: 8px; align-self: end; height: 36px; }
 .output pre { flex: 1; min-height: 0; margin: 0; padding: 14px 18px; overflow: auto; background: var(--code-bg); color: var(--code-ink); font: 13px/1.55 ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace; }
-.output pre:focus-visible { outline: 2px solid var(--mark); outline-offset: -3px; }
+.output pre:focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; }
 .output footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 18px; }
 .output footer span { flex: 1 1 200px; color: var(--soft); }
 
