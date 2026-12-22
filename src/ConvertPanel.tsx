@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { call } from './client'
-import { convert, FORMATS, styleName, uniqueNames, type Format, type JsonShape, type NameStyle, type Options } from './convert'
+import { FORMATS, styleName, uniqueNames, type Format, type JsonShape, type NameStyle, type Options } from './convert'
 import { Icon } from './Icon'
-import { extract, plural, type Table } from './table'
+import { copyTable, downloadTable } from './output'
+import { makeRecipe, previewText } from './recipe'
+import { recipeNamed, saveRecipe } from './recipeStore'
+import { extract, plural, type Table, type View } from './table'
 
 interface Props {
   table: Table
   cols: number[]
   /** Chosen rows, in display order. */
   rows: number[]
+  /** Where the selection came from, for saving it as a recipe. */
+  view: View
   name: string
   onClose: () => void
 }
@@ -22,7 +26,7 @@ interface Field {
 
 const PREVIEW_ROWS = 20
 
-export function ConvertPanel({ table, cols, rows, name, onClose }: Props) {
+export function ConvertPanel({ table, cols, rows, view, name, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [format, setFormat] = useState<Format>('json')
   const [style, setStyle] = useState<NameStyle>('keep')
@@ -34,6 +38,7 @@ export function ConvertPanel({ table, cols, rows, name, onClose }: Props) {
     ...table.columns.flatMap((_, col) => (cols.includes(col) ? [] : [{ col, use: false, rename: null }])),
   ])
   const [status, setStatus] = useState('')
+  const [recipeName, setRecipeName] = useState<string | null>(null)
 
   useEffect(() => dialog.current!.showModal(), [])
 
@@ -49,7 +54,7 @@ export function ConvertPanel({ table, cols, rows, name, onClose }: Props) {
   }
   const ready = used.length > 0 && max > 0
   const preview = useMemo(
-    () => (ready ? convert(build(Math.min(max, PREVIEW_ROWS)), format === 'excel' ? 'markdown' : format, format === 'excel' ? { ...opts, values: 'shown' } : opts) : ''),
+    () => (ready ? previewText(build(Math.min(max, PREVIEW_ROWS)), format, opts) : ''),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [fields, style, max, format, opts],
   )
@@ -64,23 +69,14 @@ export function ConvertPanel({ table, cols, rows, name, onClose }: Props) {
     setStatus(text)
     setTimeout(() => setStatus(''), 2500)
   }
-  const copy = async () => {
+  const save = () => {
+    const title = recipeName!.trim()
     try {
-      await navigator.clipboard.writeText(convert(build(max), format as Exclude<Format, 'excel'>, opts))
-      say(`Copied ${plural(max, 'row')}`)
+      saveRecipe(makeRecipe(table, view, { fields: used, style, limit: limit === '' ? null : max, format, options: opts }, title))
+      setRecipeName(null)
+      say(`Saved “${title}”`)
     } catch {
-      say('The browser blocked copying. Use Download instead.')
-    }
-  }
-  const download = async () => {
-    try {
-      const data = format === 'excel' ? await call('write', build(max), name) : convert(build(max), format, opts)
-      const url = URL.createObjectURL(new Blob([data], { type: info.mime }))
-      Object.assign(document.createElement('a'), { href: url, download: `${name.replace(/[\\/:*?"<>|]/g, ' ')}.${info.ext}` }).click()
-      setTimeout(() => URL.revokeObjectURL(url), 10_000)
-      say('Downloaded')
-    } catch (e) {
-      say(`Could not make the file: ${e instanceof Error ? e.message : e}`)
+      say('The browser refused to save it.')
     }
   }
 
@@ -181,14 +177,43 @@ export function ConvertPanel({ table, cols, rows, name, onClose }: Props) {
           <pre tabIndex={0} aria-label="Preview">
             {preview || (used.length ? 'No rows to convert.' : 'Tick at least one column.')}
           </pre>
+          {recipeName !== null && (
+            <form
+              className="save"
+              onSubmit={(e) => {
+                e.preventDefault()
+                save()
+              }}
+            >
+              <label>
+                Recipe name
+                <input value={recipeName} maxLength={80} onChange={(e) => setRecipeName(e.target.value)} />
+              </label>
+              <button className="solid" disabled={!recipeName.trim()}>
+                {recipeNamed(recipeName) ? 'Replace' : 'Save'}
+              </button>
+              <button type="button" className="link" onClick={() => setRecipeName(null)}>
+                Cancel
+              </button>
+              <p>
+                Saves these steps in this browser. The values you filter or search by are part of them; the rest of your data is not saved.
+                {view.rowPicks.length > 0 && ' Rows picked by hand are not saved, because other files have different rows.'}
+              </p>
+            </form>
+          )}
           <footer>
             <span role="status">{status || (ready ? `${plural(max, 'row')}, ${plural(used.length, 'column')}.${max > PREVIEW_ROWS ? ` Preview shows the first ${PREVIEW_ROWS}.` : ''}` : '')}</span>
+            {recipeName === null && (
+              <button className="outline" disabled={!ready} onClick={() => setRecipeName(name)}>
+                Save as recipe
+              </button>
+            )}
             {format !== 'excel' && (
-              <button className="outline" disabled={!ready} onClick={copy}>
+              <button className="outline" disabled={!ready} onClick={async () => say(await copyTable(build(max), format, opts))}>
                 Copy
               </button>
             )}
-            <button className="solid" disabled={!ready} onClick={download}>
+            <button className="solid" disabled={!ready} onClick={async () => say(await downloadTable(build(max), format, opts, name))}>
               Download .{info.ext}
             </button>
           </footer>

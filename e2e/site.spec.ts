@@ -176,5 +176,48 @@ for (const [theme, system] of [['light', 'dark'], ['dark', 'light']] as const) {
 
     await button(page, 'Convert').click()
     expect(await page.evaluate(lowContrast, ['.convert h2', '.formats button[aria-pressed="true"]', '.fields .field-name', '.options label', '.output pre', '.output footer span'])).toEqual([])
+    await button(page, 'Save as recipe').click()
+    expect(await page.evaluate(lowContrast, ['.save label', '.save p'])).toEqual([])
+    await button(page, 'Close').click()
+
+    await button(page, 'Recipes').click()
+    expect(await page.evaluate(lowContrast, ['.recipe-on', '.recipes-empty h3', '.recipes-empty p'])).toEqual([])
   })
 }
+
+test('saves a recipe and repeats it on another file', async ({ page }) => {
+  const recipes = page.getByRole('dialog', { name: 'Recipes' })
+  await upload(page, 'september.csv', Buffer.from('Region,Product,Revenue\nWest,Desk,30\nEast,Desk,20\nWest,Lamp,10'))
+  await pickColumn(page, 'Product')
+  await pickColumn(page, 'Revenue')
+  await page.getByRole('cell', { name: 'West', exact: true }).getByRole('button').first().click()
+  await button(page, 'Convert').click()
+  await page.getByLabel('Name for Revenue').fill('total')
+  await button(page, 'Save as recipe').click()
+  await page.getByLabel('Recipe name').fill('Monthly West')
+  await button(page, 'Save').click()
+  await expect(page.getByText('Saved “Monthly West”')).toBeVisible()
+
+  // A reload proves the recipe outlives the page. This file has moved columns, and one is renamed.
+  await page.reload()
+  await upload(page, 'october.csv', Buffer.from('revenue,Item,Region\n70,Chair,West\n5,Desk,East'))
+  await button(page, 'Recipes').click()
+  await expect(recipes).toContainText('Product is missing')
+  await expect(recipes.getByRole('button', { name: 'Download .json' })).toBeDisabled()
+  await recipes.getByRole('combobox').selectOption({ label: 'Use Item' })
+  await expect(recipes.getByLabel('Preview')).toContainText('"total": 70')
+
+  const downloading = page.waitForEvent('download')
+  await recipes.getByRole('button', { name: 'Download .json' }).click()
+  const file = await downloading
+  expect(file.suggestedFilename()).toBe('Monthly West.json')
+  expect(JSON.parse(await readFile(await file.path(), 'utf8'))).toEqual([{ Product: 'Chair', total: 70 }])
+
+  await recipes.getByRole('button', { name: 'Show in sheet' }).click()
+  await expect(page.getByText('1 of 2 rows')).toBeVisible()
+
+  await button(page, 'Recipes').click()
+  await recipes.getByRole('button', { name: 'Delete recipe' }).click()
+  await recipes.getByRole('button', { name: 'Delete “Monthly West”' }).click()
+  await expect(recipes).toContainText('No recipes yet')
+})

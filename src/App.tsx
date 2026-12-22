@@ -5,6 +5,7 @@ import { ColumnRail } from './ColumnRail'
 import { ConvertPanel } from './ConvertPanel'
 import { Grid } from './Grid'
 import { Icon } from './Icon'
+import { RecipePanel } from './RecipePanel'
 import { sampleCsv } from './sample'
 import { ThemeButton } from './ThemeButton'
 import { describeNumbers, emptyView, extract, plural, serialToIso, toTsv, visibleRows, type Filter, type Table, type View } from './table'
@@ -183,7 +184,7 @@ export function App() {
         </p>
       )}
       {tab.table ? (
-        <Sheet key={tab.id} tab={{ ...tab, table: tab.table }} busy={busy} onView={(view) => patchTab(tab.id, { view })} onHeader={(n) => load(tab, n)} onPullOut={pullOut} />
+        <Sheet key={tab.id} fileName={fileName} tab={{ ...tab, table: tab.table }} busy={busy} onView={(view) => patchTab(tab.id, { view })} onHeader={(n) => load(tab, n)} onPullOut={pullOut} />
       ) : (
         <p className="loading" role="status">
           {busy}
@@ -202,6 +203,7 @@ function chipText(table: Table, f: Filter): string {
 }
 
 interface SheetProps {
+  fileName: string
   tab: Tab & { table: Table }
   busy: string
   onView: (view: View) => void
@@ -209,13 +211,14 @@ interface SheetProps {
   onPullOut: (table: Table, name: string) => void
 }
 
-function Sheet({ tab, busy, onView, onHeader, onPullOut }: SheetProps) {
+function Sheet({ fileName, tab, busy, onView, onHeader, onPullOut }: SheetProps) {
   const { table, view } = tab
   const [dense, setDense] = useState(false)
   const [rail, setRail] = useState(() => window.innerWidth > 760)
   const [menu, setMenu] = useState<{ col: number; anchor: DOMRect } | null>(null)
   const [reveal, setReveal] = useState<{ col: number } | null>(null)
   const [converting, setConverting] = useState(false)
+  const [recipes, setRecipes] = useState(false)
   const [copied, setCopied] = useState('')
   const lastRow = useRef(0)
 
@@ -334,13 +337,17 @@ function Sheet({ tab, busy, onView, onHeader, onPullOut }: SheetProps) {
           <button className="outline" disabled={!outRows.length} onClick={() => onPullOut(extract(table, outCols, outRows), label)}>
             Pull out
           </button>
+          <button className="outline" onClick={() => setRecipes(true)}>
+            Recipes
+          </button>
           <button className="solid" disabled={!outRows.length} onClick={() => setConverting(true)}>
             Convert
           </button>
         </section>
       </main>
       {menu && <ColumnMenu key={menu.col} table={table} col={menu.col} anchor={menu.anchor} view={view} onChange={set} onClose={() => setMenu(null)} />}
-      {converting && <ConvertPanel table={table} cols={outCols} rows={outRows} name={label} onClose={() => setConverting(false)} />}
+      {converting && <ConvertPanel table={table} cols={outCols} rows={outRows} view={view} name={label} onClose={() => setConverting(false)} />}
+      {recipes && <RecipePanel table={table} fileName={fileName} sheetName={tab.name} onShow={onView} onClose={() => setRecipes(false)} />}
     </div>
   )
 }
