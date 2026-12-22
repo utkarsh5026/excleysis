@@ -14,6 +14,7 @@ interface Props {
   last: string | null
   onApply: (cleaned: Cleaned, step: CleanStep) => void
   onUndo: () => void
+  onLookUp: () => void
   onClose: () => void
 }
 
@@ -119,7 +120,7 @@ const firstCalc = (picked: number[] | null): Op => (picked?.length === 1 ? { ...
 
 const outcome = (c: Cleaned) => `${c.unit === 'cell' ? 'Changed' : c.unit === 'row' ? 'Removed' : 'Added'} ${plural(c.changed, c.unit)}`
 
-export function CleanPanel({ mode, table, picked, last, onApply, onUndo, onClose }: Props) {
+export function CleanPanel({ mode, table, picked, last, onApply, onUndo, onLookUp, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [op, setOp] = useState<Op>(() => (mode === 'clean' ? FIRST.trim : firstCalc(picked)))
   const [other, setOther] = useState(false)
@@ -174,6 +175,12 @@ export function CleanPanel({ mode, table, picked, last, onApply, onUndo, onClose
               ))}
             </div>
           ))}
+          {mode === 'calculate' && (
+            <div role="group" aria-label="Other sheets">
+              <h3>Other sheets</h3>
+              <button onClick={onLookUp}>Look up from another sheet</button>
+            </div>
+          )}
         </nav>
         <section className="output" aria-label="Operation">
           <p className="clean-about">{about.about}</p>

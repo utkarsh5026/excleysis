@@ -328,3 +328,46 @@ test('calculates a column, then summarizes it by group', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'By Region', exact: true })).toBeVisible()
   await expect(page.locator('.count')).toHaveText('2 rows')
 })
+
+test('looks values up in another sheet, then in another file', async ({ page }) => {
+  const lookup = page.getByRole('dialog', { name: 'Look up' })
+  const book = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([['Order', 'Customer ID'], ['a', 2], ['b', 1], ['c', 9]]), 'Orders')
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([['ID', 'Name'], ['1', 'Ann'], ['2', 'Bo']]), 'Customers')
+  await upload(page, 'shop.xlsx', XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }))
+
+  await button(page, 'Calculate').click()
+  await button(page, 'Look up from another sheet').click()
+  await expect(lookup.getByRole('status')).toHaveText('Found 2 of 3 rows. Not found, and left blank: 9.')
+  await expect(lookup.getByRole('row', { name: '2 Bo' })).toBeVisible()
+  await lookup.getByRole('button', { name: 'Add 1 column' }).click()
+  await expect(page.getByRole('cell', { name: 'Bo', exact: true })).toBeVisible()
+
+  await button(page, 'Sort and filter Name').click()
+  await button(page, 'Look it up elsewhere').click()
+  await lookup.getByLabel('File to look in').setInputFiles({ name: 'cities.csv', mimeType: 'text/csv', buffer: Buffer.from('Who,City\nann ,Oslo\nBO,Pune') })
+  await expect(lookup.getByRole('row', { name: 'Bo Pune' })).toBeVisible()
+  await lookup.getByRole('button', { name: 'Add 1 column' }).click()
+  await expect(page.getByRole('cell', { name: 'Pune' })).toBeVisible()
+
+  // The second file must not replace the first.
+  await button(page, 'Customers').click()
+  await expect(page.getByRole('cell', { name: 'Ann', exact: true })).toBeVisible()
+  await button(page, 'Orders').click()
+  await button(page, 'Undo change').click()
+  await expect(page.getByRole('cell', { name: 'Pune' })).toBeHidden()
+  await button(page, 'Convert').click()
+  await button(page, 'Save as recipe').click()
+  await expect(page.getByText('Lookups are not saved either.')).toBeVisible()
+})
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`keeps the Look up panel readable in the ${theme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme })
+    await upload(page, 'report.xlsx', workbook())
+    await button(page, 'Calculate').click()
+    await button(page, 'Look up from another sheet').click()
+    await expect(page.getByLabel('In its column')).toBeVisible()
+    expect(await page.evaluate(lowContrast, ['.lookup-setup label', '.lookup-setup legend', '.lookup-take', '.examples p', '.output footer span'])).toEqual([])
+  })
+}

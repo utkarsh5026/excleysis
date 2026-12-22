@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { call } from './client'
+import { ACCEPT, call } from './client'
 import { CleanPanel, type Mode } from './CleanPanel'
 import { carryView, stepLabel, type CleanStep } from './clean'
 import { ColumnMenu } from './ColumnMenu'
@@ -7,11 +7,19 @@ import { ColumnRail } from './ColumnRail'
 import { ConvertPanel } from './ConvertPanel'
 import { Grid } from './Grid'
 import { Icon } from './Icon'
+import { LookupPanel, type Source } from './LookupPanel'
 import { RecipePanel } from './RecipePanel'
 import { sampleCsv } from './sample'
 import { SummaryPanel } from './SummaryPanel'
 import { ThemeButton } from './ThemeButton'
 import { describeNumbers, emptyView, extract, plural, serialToIso, toTsv, visibleRows, type Filter, type Table, type View } from './table'
+
+/** A change made to a sheet. `step` is null when a recipe cannot repeat it. */
+interface Done {
+  label: string
+  step: CleanStep | null
+}
+const asDone = (step: CleanStep): Done => ({ label: stepLabel(step), step })
 
 interface Tab {
   id: number
@@ -21,15 +29,13 @@ interface Tab {
   /** Loaded the first time the tab is opened. */
   table: Table | null
   view: View
-  /** Cleaning done so far, oldest first. */
-  clean: CleanStep[]
+  /** Changes made so far, oldest first. */
+  clean: Done[]
   /** Earlier states for Undo. Unchanged columns are shared between them, so they stay small. */
   past: Pick<Tab, 'table' | 'view' | 'clean'>[]
 }
 
 const UNDO_LIMIT = 20
-
-const ACCEPT = '.xlsx,.xlsm,.xlsb,.xls,.ods,.csv,.tsv,.txt'
 
 /** Chrome and Edge hand over files opened with the installed app this way. TypeScript has no types for it yet. */
 interface LaunchQueue {
@@ -206,7 +212,7 @@ export function App() {
         </p>
       )}
       {tab.table ? (
-        <Sheet key={tab.id} fileName={fileName} tab={{ ...tab, table: tab.table }} busy={busy} onChange={(patch) => patchTab(tab.id, patch)} onHeader={(n) => load(tab, n)} onPullOut={pullOut} />
+        <Sheet key={tab.id} fileName={fileName} tab={{ ...tab, table: tab.table }} sheets={tabs.filter((t) => t.id !== tab.id).map((t) => ({ id: String(t.id), name: t.name, table: t.table, read: () => call('read', t.sheet!) }))} busy={busy} onChange={(patch) => patchTab(tab.id, patch)} onHeader={(n) => load(tab, n)} onPullOut={pullOut} />
       ) : (
         <p className="loading" role="status">
           {busy}
@@ -227,13 +233,15 @@ function chipText(table: Table, f: Filter): string {
 interface SheetProps {
   fileName: string
   tab: Tab & { table: Table }
+  /** The other tabs, for looking values up. */
+  sheets: Source[]
   busy: string
   onChange: (patch: Partial<Tab>) => void
   onHeader: (row: number) => void
   onPullOut: (table: Table, name: string) => void
 }
 
-function Sheet({ fileName, tab, busy, onChange, onHeader, onPullOut }: SheetProps) {
+function Sheet({ fileName, tab, sheets, busy, onChange, onHeader, onPullOut }: SheetProps) {
   const { table, view } = tab
   const [dense, setDense] = useState(false)
   const [rail, setRail] = useState(() => window.innerWidth > 760)
@@ -242,18 +250,19 @@ function Sheet({ fileName, tab, busy, onChange, onHeader, onPullOut }: SheetProp
   const [converting, setConverting] = useState(false)
   /** Open on these columns, or on all of them when `cols` is null. */
   const [cleaning, setCleaning] = useState<{ mode: Mode; cols: number[] | null } | null>(null)
+  const [looking, setLooking] = useState<{ col: number | null } | null>(null)
   const [summing, setSumming] = useState(false)
   const [recipes, setRecipes] = useState(false)
   const [copied, setCopied] = useState('')
   const lastRow = useRef(0)
 
   const set = (patch: Partial<View>) => onChange({ view: { ...view, ...patch } })
-  const change = (next: Table, nextView: View, steps: CleanStep[]) =>
+  const change = (next: Table, nextView: View, steps: Done[]) =>
     onChange({ table: next, view: nextView, clean: [...tab.clean, ...steps], past: [...tab.past, { table, view, clean: tab.clean }].slice(-UNDO_LIMIT) })
   const undo = () => onChange({ ...tab.past.at(-1)!, past: tab.past.slice(0, -1) })
   // Running a recipe can add several steps at once, and Undo takes them back together.
   const undoable = tab.past.length ? tab.clean.slice(tab.past.at(-1)!.clean.length) : []
-  const last = undoable.length ? undoable.map(stepLabel).join('; ') : null
+  const last = undoable.length ? undoable.map((d) => d.label).join('; ') : null
   const { filters, sort } = view
   // Typing stays instant; the search catches up a moment later on big sheets.
   const query = useDeferredValue(view.query)
@@ -406,6 +415,10 @@ function Sheet({ fileName, tab, busy, onChange, onHeader, onPullOut }: SheetProp
             setMenu(null)
             setCleaning({ mode: 'calculate', cols: [menu.col] })
           }}
+          onLookUp={() => {
+            setMenu(null)
+            setLooking({ col: menu.col })
+          }}
           onClose={() => setMenu(null)}
         />
       )}
@@ -415,14 +428,30 @@ function Sheet({ fileName, tab, busy, onChange, onHeader, onPullOut }: SheetProp
           table={table}
           picked={cleaning.cols}
           last={last}
-          onApply={(cleaned, step) => change(cleaned.table, carryView(view, table, cleaned), [step])}
+          onApply={(cleaned, step) => change(cleaned.table, carryView(view, table, cleaned), [asDone(step)])}
           onUndo={undo}
+          onLookUp={() => {
+            setCleaning(null)
+            setLooking({ col: cleaning.cols?.length === 1 ? cleaning.cols[0] : null })
+          }}
           onClose={() => setCleaning(null)}
         />
       )}
+      {looking && (
+        <LookupPanel
+          table={table}
+          col={looking.col}
+          sheets={sheets}
+          onApply={(found, done) => {
+            change(found.table, view, [{ label: done, step: null }])
+            setReveal({ col: table.columns.length })
+          }}
+          onClose={() => setLooking(null)}
+        />
+      )}
       {summing && <SummaryPanel table={table} rows={outRows} picks={picks} onOpen={onPullOut} onClose={() => setSumming(false)} />}
-      {converting && <ConvertPanel table={table} cols={outCols} rows={outRows} view={view} clean={tab.clean} name={label} onClose={() => setConverting(false)} />}
-      {recipes && <RecipePanel table={table} fileName={fileName} sheetName={tab.name} onShow={(run) => (run.table === table ? onChange({ view: run.view }) : change(run.table, run.view, run.cleaned))} onClose={() => setRecipes(false)} />}
+      {converting && <ConvertPanel table={table} cols={outCols} rows={outRows} view={view} clean={tab.clean.flatMap((d) => d.step ?? [])} lookedUp={tab.clean.some((d) => !d.step)} name={label} onClose={() => setConverting(false)} />}
+      {recipes && <RecipePanel table={table} fileName={fileName} sheetName={tab.name} onShow={(run) => (run.table === table ? onChange({ view: run.view }) : change(run.table, run.view, run.cleaned.map(asDone)))} onClose={() => setRecipes(false)} />}
     </div>
   )
 }

@@ -3,15 +3,20 @@ import type { Table } from './table'
 import { openWorkbook, readTable, writeTable } from './workbook'
 
 let book: WorkBook | null = null
+/** A second file, open only to look values up in. */
+let other: WorkBook | null = null
 
 const api = {
-  open(data: ArrayBuffer, fileName: string): string[] {
-    book = openWorkbook(data, fileName)
-    return book.SheetNames
+  open(data: ArrayBuffer, fileName: string, asOther = false): string[] {
+    const opened = openWorkbook(data, fileName)
+    if (!asOther) book = opened
+    other = asOther ? opened : null
+    return opened.SheetNames
   },
-  read(sheet: string, headerRow?: number): Table {
-    if (!book) throw new Error('No file is open')
-    return readTable(book, sheet, headerRow)
+  read(sheet: string, headerRow?: number, fromOther = false): Table {
+    const from = fromOther ? other : book
+    if (!from) throw new Error('No file is open')
+    return readTable(from, sheet, headerRow)
   },
   write: (table: Table, sheetName: string): ArrayBuffer => writeTable(table, sheetName),
 }

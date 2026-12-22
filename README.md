@@ -13,6 +13,7 @@ Open a spreadsheet, highlight the columns and rows you need, and take them out i
 - **Filter** by clicking any text value, or use the arrow beside a column name to sort and filter.
 - **Clean** columns: trim and tidy spaces, change case, find and replace, turn text into numbers or dates, round, fill or empty blanks, split or combine columns, and remove duplicate or incomplete rows. It works on the highlighted columns (or all of them), shows before and after first, and can be undone. Your file is never changed.
 - **Calculate** new columns: add, subtract, multiply or divide columns, days between dates, running totals, shares and ranks, part of a text or date, and if/then labels.
+- **Look up** values in another sheet or another file, like VLOOKUP. It suggests which columns to match, ignores capitals and stray spaces, and says which values were not found.
 - **Summarize** by group, like a pivot table: pick the columns to group by and what to do with the others (sum, average, count, smallest, largest). It uses the rows in view and opens as a new tab.
 - **Convert** to JSON, JSON Lines, CSV, SQL, Markdown or Excel. Choose, rename and reorder columns, and check the preview first.
 - **Recipes** repeat a selection on another file. Save one from the Convert panel, open the next file, and run it. If a column is missing, you choose what to use instead. Recipes are stored in your browser and hold only the steps, cleaning included, along with the values you filter, search or clean by.
@@ -52,6 +53,7 @@ Dependabot proposes updates every Monday. It may not cover SheetJS (`xlsx`), whi
 | `src/table.ts` | The table in memory: filtering, sorting, extracting |
 | `src/convert.ts` | Turns a selection into each output format |
 | `src/summary.ts` | Groups rows and works out sums, averages and counts |
+| `src/lookup.ts` | Matches rows with another sheet and brings its columns over |
 | `src/clean.ts` | The cleaning and calculating operations, each a function from one table to a new one |
 | `src/recipe.ts`, `src/recipeStore.ts` | Runs a saved recipe on a table, and keeps recipes in the browser |
 | `src/Grid.tsx` | Draws only the cells on screen |
@@ -63,7 +65,7 @@ The built page has a content security policy that blocks network requests from i
 
 ## Known limits
 
-- Recipes repeat cleaning and calculations, but not summaries.
+- Recipes repeat cleaning and calculations, but not lookups or summaries.
 - Formulas are read as their last saved results, and exports contain values, not formulas.
 - Only the first cell of a merged range has a value.
 - Dates in CSV files stay as text until you turn them into dates with Clean.

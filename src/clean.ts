@@ -49,8 +49,8 @@ const EXAMPLES = 50
 const MAX_PIECES = 10
 
 // \s already covers the non-breaking spaces web pages leave behind, but not the zero-width one.
-const trimEnds = (t: string) => t.replace(/^[\s\u200b]+|[\s\u200b]+$/g, '')
-const isBlank = (v: Value) => v === null || (typeof v === 'string' && trimEnds(v) === '')
+export const trimEnds = (t: string) => t.replace(/^[\s\u200b]+|[\s\u200b]+$/g, '')
+export const isBlank = (v: Value) => v === null || (typeof v === 'string' && trimEnds(v) === '')
 
 function toCase(t: string, to: 'upper' | 'lower' | 'title'): string {
   if (to === 'upper') return t.toUpperCase()
@@ -267,7 +267,7 @@ function editCells(table: Table, cols: number[], op: Op): Cleaned {
 }
 
 /** New columns go at the end, so the position of every existing column stays true. */
-function addColumns(table: Table, made: ({ name: string; values: Value[] } & Partial<Cells>)[], example: (row: number) => { before: string; after: string }): Cleaned {
+export function addColumns(table: Table, made: ({ name: string; values: Value[] } & Partial<Cells>)[], example: (row: number) => { before: string; after: string }): Cleaned {
   const names = new Set(table.columns.map((c) => c.name))
   const added = made.map(({ name, values, text = null, format = null }) => {
     let free = name
