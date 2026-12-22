@@ -11,7 +11,9 @@ Open a spreadsheet, highlight the columns and rows you need, and take them out i
 - **Open** Excel (`.xlsx`, `.xlsm`, `.xlsb`, `.xls`), OpenDocument, CSV or TSV files.
 - **Pick columns** by clicking their names, and **pick rows** by clicking their numbers (hold Shift for a range).
 - **Filter** by clicking any text value, or use the arrow beside a column name to sort and filter.
-- **Convert** to JSON, JSON Lines, CSV, SQL, Markdown or Excel. Choose, rename and reorder columns, and check the preview first.
+- **Convert** to JSON, JSON Lines, CSV, SQL, Markdown, HTML table, XML, YAML or Excel. Choose, rename and reorder columns, and check the preview first.
+- **SQL** is written for PostgreSQL, MySQL / MariaDB, SQLite or SQL Server, with each one's quoting, and can start with `CREATE TABLE` using column types guessed from the values.
+- **Nested output**: columns named like `address.city` can become an `address` object holding `city` in JSON, JSON Lines, YAML and XML.
 - **Recipes** repeat a selection on another file. Save one from the Convert panel, open the next file, and run it. If a column is missing, you choose what to use instead. Recipes are stored in your browser and hold only the steps, including the values you filter or search by.
 - **Pull out** keeps the selection as a new tab; **Copy** pastes straight into Excel.
 - **Light or dark**: the page follows your device's setting. The sun or moon button at the top switches between Light, Dark and Match system, and remembers your pick.

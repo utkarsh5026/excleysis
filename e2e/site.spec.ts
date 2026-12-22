@@ -55,6 +55,30 @@ test('picks, filters and converts sample data', async ({ page }) => {
   expect(JSON.parse(await page.evaluate(() => navigator.clipboard.readText()))).toEqual(rows)
 })
 
+test('writes SQL for a chosen database, nested JSON and an HTML page', async ({ page }) => {
+  await button(page, 'Try sample data').click()
+  for (const name of ['Region', 'Units']) await pickColumn(page, name)
+  await button(page, 'Convert').click()
+  const preview = page.getByLabel('Preview')
+
+  await button(page, 'SQL').click()
+  await page.getByRole('combobox', { name: 'Database' }).selectOption('mysql')
+  await expect(preview).toContainText('`Region` TEXT NOT NULL,')
+  await expect(preview).toContainText('`Units` INT NOT NULL')
+  await expect(preview).toContainText('INSERT INTO `')
+
+  await page.getByLabel('Name for Region').fill('place.region')
+  await button(page, 'JSON').click()
+  await page.getByLabel('Nest names with dots').check()
+  await expect(preview).toContainText('"place": {')
+
+  await button(page, 'HTML table').click()
+  const downloading = page.waitForEvent('download')
+  await button(page, 'Download .html').click()
+  const html = await readFile(await (await downloading).path(), 'utf8')
+  expect(html).toMatch(/^<!DOCTYPE html>[\s\S]*<meta charset="utf-8">[\s\S]*<th>place\.region<\/th><th style="text-align: right">Units<\/th>/)
+})
+
 test('opens a real workbook and exports Excel', async ({ page }) => {
   await upload(page, 'report.xlsx', workbook())
   await expect(page.getByRole('cell', { name: '$1,200.50' })).toBeVisible()

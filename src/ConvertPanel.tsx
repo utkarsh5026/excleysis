@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { FORMATS, styleName, uniqueNames, type Format, type JsonShape, type NameStyle, type Options } from './convert'
+import { DIALECTS, FORMATS, NESTABLE, SHAPED, styleName, uniqueNames, type Dialect, type Format, type JsonShape, type NameStyle, type Options } from './convert'
 import { Icon } from './Icon'
 import { copyTable, downloadTable } from './output'
 import { makeRecipe, previewText } from './recipe'
@@ -31,7 +31,7 @@ export function ConvertPanel({ table, cols, rows, view, name, onClose }: Props) 
   const [format, setFormat] = useState<Format>('json')
   const [style, setStyle] = useState<NameStyle>('keep')
   const [limit, setLimit] = useState('')
-  const [opts, setOpts] = useState<Options>({ shape: 'records', values: 'raw', skipEmpty: false, tableName: styleName(name, 'snake') })
+  const [opts, setOpts] = useState<Options>({ shape: 'records', values: 'raw', skipEmpty: false, tableName: styleName(name, 'snake'), dialect: 'postgres', createTable: true, nested: false })
   // Chosen columns come first and ticked; the others are listed below in case they are wanted.
   const [fields, setFields] = useState<Field[]>(() => [
     ...cols.map((col) => ({ col, use: true, rename: null })),
@@ -53,10 +53,12 @@ export function ConvertPanel({ table, cols, rows, view, name, onClose }: Props) 
     return { ...t, columns: t.columns.map((c, i) => ({ ...c, name: names[i] })) }
   }
   const ready = used.length > 0 && max > 0
+  // CREATE TABLE guesses types from every row, so the preview needs them all.
+  const wholeForTypes = format === 'sql' && opts.createTable
   const preview = useMemo(
-    () => (ready ? previewText(build(Math.min(max, PREVIEW_ROWS)), format, opts) : ''),
+    () => (ready ? previewText(build(wholeForTypes ? max : Math.min(max, PREVIEW_ROWS)), format, opts) : ''),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fields, style, max, format, opts],
+    [fields, style, max, format, opts, wholeForTypes],
   )
 
   const update = (i: number, patch: Partial<Field>) => setFields(fields.map((f, k) => (k === i ? { ...f, ...patch } : f)))
@@ -130,7 +132,7 @@ export function ConvertPanel({ table, cols, rows, view, name, onClose }: Props) 
         </section>
         <section className="output" aria-label="Result">
           <div className="options">
-            {format === 'json' && (
+            {SHAPED.includes(format) && (
               <label>
                 Shape
                 <select value={opts.shape} onChange={(e) => setOpts({ ...opts, shape: e.target.value as JsonShape })}>
@@ -141,10 +143,26 @@ export function ConvertPanel({ table, cols, rows, view, name, onClose }: Props) 
               </label>
             )}
             {format === 'sql' && (
-              <label>
-                Table name
-                <input value={opts.tableName} onChange={(e) => setOpts({ ...opts, tableName: e.target.value })} />
-              </label>
+              <>
+                <label>
+                  Database
+                  <select value={opts.dialect ?? 'postgres'} onChange={(e) => setOpts({ ...opts, dialect: e.target.value as Dialect })}>
+                    {DIALECTS.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Table name
+                  <input value={opts.tableName} onChange={(e) => setOpts({ ...opts, tableName: e.target.value })} />
+                </label>
+                <label className="check">
+                  <input type="checkbox" checked={opts.createTable ?? false} onChange={(e) => setOpts({ ...opts, createTable: e.target.checked })} />
+                  Add CREATE TABLE
+                </label>
+              </>
             )}
             <label>
               Names
@@ -167,7 +185,13 @@ export function ConvertPanel({ table, cols, rows, view, name, onClose }: Props) 
               Rows
               <input type="number" min={1} max={rows.length} placeholder={`All ${rows.length.toLocaleString('en-US')}`} value={limit} onChange={(e) => setLimit(e.target.value)} style={{ width: 110 }} />
             </label>
-            {(format === 'jsonl' || (format === 'json' && opts.shape !== 'columns')) && (
+            {NESTABLE.includes(format) && names.some((n) => n.includes('.')) && (
+              <label className="check" title="Columns named like address.city become a city field inside address">
+                <input type="checkbox" checked={opts.nested ?? false} onChange={(e) => setOpts({ ...opts, nested: e.target.checked })} />
+                Nest names with dots
+              </label>
+            )}
+            {(format === 'jsonl' || format === 'xml' || (SHAPED.includes(format) && opts.shape !== 'columns')) && (
               <label className="check">
                 <input type="checkbox" checked={opts.skipEmpty} onChange={(e) => setOpts({ ...opts, skipEmpty: e.target.checked })} />
                 Leave out empty values

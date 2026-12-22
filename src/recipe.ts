@@ -174,9 +174,9 @@ export function runRecipe(table: Table, recipe: Recipe, off: string[] = [], swap
 
 const PREVIEW_ROWS = 20
 
-/** The first rows of the result as text. Excel files have no text form, so they are shown as a plain table. */
+/** The first rows of the result as text. Excel files have no text form, so they are shown as a plain table. SQL types are guessed from every row. */
 export function previewText(table: Table, format: Format, options: Options): string {
   const count = Math.min(PREVIEW_ROWS, table.rowCount)
   const top: Table = { ...table, rowCount: count, columns: table.columns.map((c) => ({ ...c, values: c.values.slice(0, count) })) }
-  return format === 'excel' ? convert(top, 'markdown', { ...options, values: 'shown' }) : convert(top, format, options)
+  return format === 'excel' ? convert(top, 'markdown', { ...options, values: 'shown' }) : convert(top, format, options, table)
 }
