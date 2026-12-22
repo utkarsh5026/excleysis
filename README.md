@@ -14,6 +14,7 @@ Open a spreadsheet, highlight the columns and rows you need, and take them out i
 - **Convert** to JSON, JSON Lines, CSV, SQL, Markdown or Excel. Choose, rename and reorder columns, and check the preview first.
 - **Recipes** repeat a selection on another file. Save one from the Convert panel, open the next file, and run it. If a column is missing, you choose what to use instead. Recipes are stored in your browser and hold only the steps, including the values you filter or search by.
 - **Pull out** keeps the selection as a new tab; **Copy** pastes straight into Excel.
+- **Light or dark**: the page follows your device's setting. The sun or moon button at the top switches between Light, Dark and Match system, and remembers your pick.
 
 ## Develop
 
@@ -46,6 +47,7 @@ Dependabot proposes updates every Monday. It may not cover SheetJS (`xlsx`), whi
 | `src/convert.ts` | Turns a selection into each output format |
 | `src/recipe.ts`, `src/recipeStore.ts` | Runs a saved recipe on a table, and keeps recipes in the browser |
 | `src/Grid.tsx` | Draws only the cells on screen |
+| `src/styles.css`, `src/theme.ts`, `public/theme.js` | Colors live in CSS variables with a light and a dark set; `theme.js` applies a saved pick before the page draws |
 
 The built page has a content security policy that blocks network requests from its scripts (`connect-src 'none'`).
 
