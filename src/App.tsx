@@ -29,6 +29,12 @@ interface Tab {
 const UNDO_LIMIT = 20
 
 const ACCEPT = '.xlsx,.xlsm,.xlsb,.xls,.ods,.csv,.tsv,.txt'
+
+/** Chrome and Edge hand over files opened with the installed app this way. TypeScript has no types for it yet. */
+interface LaunchQueue {
+  setConsumer(consumer: (launch: { files?: readonly FileSystemFileHandle[] }) => void): void
+}
+
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 let nextId = 1
 
@@ -79,9 +85,11 @@ export function App() {
   }
   const openFile = (file: File | undefined) => file && open(file.name, () => file.arrayBuffer())
 
-  const latest = useRef(openFile)
+  const openHandle = (handle: FileSystemFileHandle | undefined) => handle && open(handle.name, async () => (await handle.getFile()).arrayBuffer())
+
+  const latest = useRef({ openFile, openHandle })
   useEffect(() => {
-    latest.current = openFile
+    latest.current = { openFile, openHandle }
   })
   useEffect(() => {
     const over = (e: DragEvent) => {
@@ -94,7 +102,7 @@ export function App() {
       if (!e.dataTransfer?.types.includes('Files')) return
       e.preventDefault()
       setDragging(false)
-      latest.current(e.dataTransfer.files[0])
+      latest.current.openFile(e.dataTransfer.files[0])
     }
     addEventListener('dragover', over)
     addEventListener('dragleave', leave)
@@ -104,6 +112,11 @@ export function App() {
       removeEventListener('dragleave', leave)
       removeEventListener('drop', drop)
     }
+  }, [])
+
+  useEffect(() => {
+    const { launchQueue } = window as { launchQueue?: LaunchQueue }
+    launchQueue?.setConsumer(({ files }) => void latest.current.openHandle(files?.[0]))
   }, [])
 
   const tab = tabs.find((t) => t.id === active)

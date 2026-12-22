@@ -274,3 +274,33 @@ for (const theme of ['light', 'dark'] as const) {
     expect(await page.evaluate(lowContrast, ['.clean-list h3', '.clean-list button', '.clean-list button[aria-current]', '.clean-about', '.options label', '.examples th', '.examples td span', '.examples td:last-child span', '.output footer span'])).toEqual([])
   })
 }
+
+test('opens and reads files offline', async ({ page, context }) => {
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => null))
+  await context.setOffline(true)
+  await page.reload()
+  await upload(page, 'report.xlsx', workbook())
+  await expect(page.getByRole('cell', { name: '$1,200.50' })).toBeVisible()
+  expect(await page.evaluate(() => document.fonts.check('16px "Hanken Grotesk Variable"'))).toBe(true)
+})
+
+test('has a manifest the browser accepts', async ({ page, context }) => {
+  const cdp = await context.newCDPSession(page)
+  const { errors, data } = await cdp.send('Page.getAppManifest')
+  expect(errors).toEqual([])
+  const manifest = JSON.parse(data!)
+  for (const { src } of manifest.icons) expect((await page.request.get(src)).headers()['content-type']).toBe('image/png')
+  const accept = await page.locator('input[type=file]').getAttribute('accept')
+  for (const extension of Object.values(manifest.file_handlers[0].accept).flat()) expect(accept!.split(',')).toContain(extension)
+})
+
+test('opens a file handed over by the system', async ({ page }) => {
+  // Tests cannot use the system's "Open with" menu, so this stands in for what the browser passes on.
+  await page.addInitScript(() => {
+    const handle = { name: 'cities.csv', getFile: async () => new File(['City,People\nOslo,700'], 'cities.csv') }
+    Object.defineProperty(window, 'launchQueue', { value: { setConsumer: (consumer: (launch: object) => void) => consumer({ files: [handle] }) } })
+  })
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'cities.csv' })).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'Oslo' })).toBeVisible()
+})
