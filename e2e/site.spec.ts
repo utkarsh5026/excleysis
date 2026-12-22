@@ -91,8 +91,8 @@ test('fits a phone', async ({ page }) => {
 
 const themeButton = (page: Page) => page.getByRole('button', { name: /^Theme:/ })
 const background = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-const LIGHT_BG = 'rgb(255, 255, 255)'
-const DARK_BG = 'rgb(18, 19, 23)'
+const LIGHT_BG = 'rgb(250, 252, 249)'
+const DARK_BG = 'rgb(29, 36, 33)'
 
 test('follows the system theme', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
@@ -281,7 +281,7 @@ test('opens and reads files offline', async ({ page, context }) => {
   await page.reload()
   await upload(page, 'report.xlsx', workbook())
   await expect(page.getByRole('cell', { name: '$1,200.50' })).toBeVisible()
-  expect(await page.evaluate(() => document.fonts.check('16px "Hanken Grotesk Variable"'))).toBe(true)
+  expect(await page.evaluate(() => document.fonts.check('16px "IBM Plex Sans Variable"'))).toBe(true)
 })
 
 test('has a manifest the browser accepts', async ({ page, context }) => {
