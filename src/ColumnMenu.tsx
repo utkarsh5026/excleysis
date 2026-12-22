@@ -1,0 +1,98 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { countValues, isoToSerial, serialToIso, type Filter, type Table, type View } from './table'
+
+interface Props {
+  table: Table
+  col: number
+  anchor: DOMRect
+  view: View
+  onChange: (patch: Partial<View>) => void
+  onClose: () => void
+}
+
+const LIMIT = 200
+
+export function ColumnMenu({ table, col, anchor, view, onChange, onClose }: Props) {
+  const column = table.columns[col]
+  const box = useRef<HTMLDivElement>(null)
+  const [find, setFind] = useState('')
+  const values = useMemo(() => (column.kind === 'text' ? countValues(column, table.rowCount) : []), [column, table.rowCount])
+  const filter = view.filters.find((f) => f.col === col)
+  const chosen = filter?.kind === 'values' ? filter.values : []
+  const matches = values.filter(([t]) => t.toLowerCase().includes(find.trim().toLowerCase()))
+
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null
+    box.current?.querySelector<HTMLElement>('input, button')?.focus()
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const down = (e: PointerEvent) => !box.current?.contains(e.target as Node) && onClose()
+    document.addEventListener('keydown', key)
+    document.addEventListener('pointerdown', down)
+    return () => {
+      document.removeEventListener('keydown', key)
+      document.removeEventListener('pointerdown', down)
+      opener?.focus()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const setFilter = (next: Filter | null) => {
+    const rest = view.filters.filter((f) => f.col !== col)
+    onChange({ filters: next ? [...rest, next] : rest })
+  }
+  const toggle = (t: string) => {
+    const next = chosen.includes(t) ? chosen.filter((x) => x !== t) : [...chosen, t]
+    setFilter(next.length ? { col, kind: 'values', values: next } : null)
+  }
+  const range = filter?.kind === 'range' ? filter : { min: null, max: null }
+  const isDate = column.kind === 'date'
+  const percent = !isDate && column.format?.includes('%') ? 100 : 1
+  const show = (n: number | null) => (n === null ? '' : isDate ? serialToIso(n, table.date1904) : String(+(n * percent).toPrecision(12)))
+  const setRange = (end: 'min' | 'max', raw: string) => {
+    // A last day includes its whole day, so times on that date still match.
+    const n = raw === '' ? null : isDate ? isoToSerial(raw, table.date1904) + (end === 'max' ? 0.999999 : 0) : Number(raw) / percent
+    const next = { min: range.min, max: range.max, [end]: n !== null && Number.isNaN(n) ? null : n }
+    setFilter(next.min === null && next.max === null ? null : { col, kind: 'range', ...next })
+  }
+  const sort = (desc: boolean) => onChange({ sort: view.sort?.col === col && view.sort.desc === desc ? null : { col, desc } })
+  const [up, down] = isDate ? ['Oldest first', 'Newest first'] : column.kind === 'number' ? ['Smallest first', 'Largest first'] : ['A to Z', 'Z to A']
+
+  return (
+    <div ref={box} className="menu" role="dialog" aria-label={`Sort and filter ${column.name}`} style={{ top: anchor.bottom + 6, left: Math.max(8, Math.min(anchor.right - 272, window.innerWidth - 280)) }}>
+      <div className="segments">
+        <button aria-pressed={view.sort?.col === col && !view.sort.desc} onClick={() => sort(false)}>
+          {up}
+        </button>
+        <button aria-pressed={view.sort?.col === col && view.sort.desc} onClick={() => sort(true)}>
+          {down}
+        </button>
+      </div>
+      {column.kind === 'text' ? (
+        <>
+          <input type="search" aria-label="Find a value" placeholder="Find a value" value={find} onChange={(e) => setFind(e.target.value)} />
+          <div className="menu-list">
+            {matches.slice(0, LIMIT).map(([t, n]) => (
+              <label key={t}>
+                <input type="checkbox" checked={chosen.includes(t)} onChange={() => toggle(t)} />
+                <span>{t || '(blank)'}</span>
+                <small>{n.toLocaleString('en-US')}</small>
+              </label>
+            ))}
+            {matches.length > LIMIT && <p className="quiet">{(matches.length - LIMIT).toLocaleString('en-US')} more. Search to narrow them down.</p>}
+            {!matches.length && <p className="quiet">No value matches.</p>}
+          </div>
+        </>
+      ) : (
+        <div className="range">
+          {(['min', 'max'] as const).map((end) => (
+            <label key={end}>
+              {end === 'min' ? 'From' : 'To'}
+              {percent === 100 && ' (%)'}
+              <input type={isDate ? 'date' : 'number'} step="any" defaultValue={show(range[end])} onChange={(e) => setRange(end, e.target.value)} />
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
