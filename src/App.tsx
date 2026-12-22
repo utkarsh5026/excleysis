@@ -6,6 +6,7 @@ import { ConvertPanel } from './ConvertPanel'
 import { Grid } from './Grid'
 import { Icon } from './Icon'
 import { sampleCsv } from './sample'
+import { ThemeButton } from './ThemeButton'
 import { describeNumbers, emptyView, extract, plural, serialToIso, toTsv, visibleRows, type Filter, type Table, type View } from './table'
 
 interface Tab {
@@ -126,6 +127,7 @@ export function App() {
       <main className="welcome">
         {picker}
         {overlay}
+        <ThemeButton className="theme-corner" />
         <h1>
           Highlight what you need.
           <br />
@@ -173,6 +175,7 @@ export function App() {
         <button className="outline" onClick={() => fileInput.current!.click()}>
           Open a file
         </button>
+        <ThemeButton />
       </header>
       {error && (
         <p className="error banner" role="alert">

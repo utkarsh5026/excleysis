@@ -88,3 +88,93 @@ test('fits a phone', async ({ page }) => {
   await expect(page.getByRole('table')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
 })
+
+const themeButton = (page: Page) => page.getByRole('button', { name: /^Theme:/ })
+const background = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+const LIGHT_BG = 'rgb(255, 255, 255)'
+const DARK_BG = 'rgb(18, 19, 23)'
+
+test('follows the system theme', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  expect(await background(page)).toBe(LIGHT_BG)
+  await page.emulateMedia({ colorScheme: 'dark' })
+  expect(await background(page)).toBe(DARK_BG)
+  await expect(themeButton(page)).toHaveAccessibleName('Theme: Match system. Switch to Light')
+})
+
+test('remembers a picked theme', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await themeButton(page).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  expect(await background(page)).toBe(DARK_BG)
+
+  // The pick survives a reload, and the app screen offers the same switch.
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  expect(await background(page)).toBe(DARK_BG)
+  await button(page, 'Try sample data').click()
+  await expect(themeButton(page)).toHaveAccessibleName('Theme: Dark. Switch to Light')
+
+  await themeButton(page).click()
+  expect(await background(page)).toBe(LIGHT_BG)
+  await themeButton(page).click()
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme')
+  expect(await page.evaluate(() => localStorage.getItem('excleysis-theme'))).toBeNull()
+})
+
+// Checks text against the first solid background behind it.
+function lowContrast(selectors: string[]): string[] {
+  const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number)
+  const luminance = (c: number[]) => {
+    const [r, g, b] = c.slice(0, 3).map((n) => {
+      const v = n / 255
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const bad: string[] = []
+  for (const selector of selectors) {
+    const el = document.querySelector(selector)
+    if (!el) {
+      bad.push(`${selector}: missing`)
+      continue
+    }
+    let back: number[] = []
+    for (let node: Element | null = el; node; node = node.parentElement) {
+      const c = rgb(getComputedStyle(node).backgroundColor)
+      if (c.length === 3 || c[3] === 1) {
+        back = c
+        break
+      }
+    }
+    if (!back.length) back = rgb(getComputedStyle(document.body).backgroundColor)
+    const [hi, lo] = [luminance(rgb(getComputedStyle(el).color)), luminance(back)].sort((a, b) => b - a)
+    const ratio = (hi + 0.05) / (lo + 0.05)
+    if (ratio < 4.5) bad.push(`${selector}: ${ratio.toFixed(2)}`)
+  }
+  return bad
+}
+
+for (const [theme, system] of [['light', 'dark'], ['dark', 'light']] as const) {
+  test(`keeps every screen readable in the ${theme} theme`, async ({ page }) => {
+    // The picked theme wins over the opposite system setting.
+    await page.emulateMedia({ colorScheme: system })
+    await page.evaluate((t) => localStorage.setItem('excleysis-theme', t), theme)
+    await page.reload()
+    expect(await background(page)).toBe(theme === 'dark' ? DARK_BG : LIGHT_BG)
+    expect(await page.evaluate(lowContrast, ['.welcome h1', '.welcome p', '.welcome .quiet', '.solid.big', '.outline.big'])).toEqual([])
+
+    await button(page, 'Try sample data').click()
+    await pickColumn(page, 'Region')
+    await button(page, 'Pick row 3').click()
+    const sheet = ['.top h1', '.tab.on button', '.count', '.chip', '.rail-name', '.rail-about', '.head-name', '.head.picked .head-name', '.cell', '.cell.picked', '.row.picked .gutter', '.bar strong', '.bar-text span', '.bar .outline', '.bar .solid']
+    expect(await page.evaluate(lowContrast, sheet)).toEqual([])
+
+    await button(page, 'Sort and filter Region').click()
+    expect(await page.evaluate(lowContrast, ['.menu .segments button', '.menu-list span', '.menu-list small'])).toEqual([])
+    await page.keyboard.press('Escape')
+
+    await button(page, 'Convert').click()
+    expect(await page.evaluate(lowContrast, ['.convert h2', '.formats button[aria-pressed="true"]', '.fields .field-name', '.options label', '.output pre', '.output footer span'])).toEqual([])
+  })
+}
