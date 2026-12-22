@@ -13,6 +13,8 @@ export default defineConfig({
     viewport: { width: 1280, height: 800 },
     permissions: ['clipboard-read', 'clipboard-write'],
     trace: 'on-first-retry',
+    // Uses an installed Chromium instead of the one Playwright downloads.
+    launchOptions: { executablePath: process.env.CHROMIUM_PATH },
   },
   webServer: site ? undefined : { command: 'npm run preview -- --port 4173 --strictPort', url: 'http://localhost:4173/', reuseExistingServer: !process.env.CI },
 })
