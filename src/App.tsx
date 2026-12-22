@@ -5,6 +5,8 @@ import { ColumnRail } from './ColumnRail'
 import { ConvertPanel } from './ConvertPanel'
 import { Grid } from './Grid'
 import { Icon } from './Icon'
+import { fromClipboard } from './paste'
+import { PastePanel } from './PastePanel'
 import { RecipePanel } from './RecipePanel'
 import { sampleCsv } from './sample'
 import { ThemeButton } from './ThemeButton'
@@ -20,7 +22,7 @@ interface Tab {
   view: View
 }
 
-const ACCEPT = '.xlsx,.xlsm,.xlsb,.xls,.ods,.csv,.tsv,.txt'
+const ACCEPT = '.xlsx,.xlsm,.xlsb,.xls,.ods,.csv,.tsv,.txt,.json,.jsonl,.ndjson'
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 let nextId = 1
 
@@ -31,6 +33,7 @@ export function App() {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [dragging, setDragging] = useState(false)
+  const [pasting, setPasting] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   // Only the newest open request may change the screen.
   const request = useRef(0)
@@ -71,10 +74,23 @@ export function App() {
   }
   const openFile = (file: File | undefined) => file && open(file.name, () => file.arrayBuffer())
 
-  const latest = useRef(openFile)
+  const latest = useRef({ openFile, open })
   useEffect(() => {
-    latest.current = openFile
+    latest.current = { openFile, open }
   })
+  // A paste anywhere on the page opens what was copied, unless it is going into a box or an open panel.
+  useEffect(() => {
+    const paste = (e: ClipboardEvent) => {
+      const target = e.target instanceof Element ? e.target : null
+      if (!e.clipboardData || target?.closest('input, textarea, select, [contenteditable], dialog')) return
+      const pasted = fromClipboard({ text: e.clipboardData.getData('text/plain'), html: e.clipboardData.getData('text/html') })
+      if (!pasted) return
+      e.preventDefault()
+      latest.current.open(pasted.name, async () => pasted.data)
+    }
+    addEventListener('paste', paste)
+    return () => removeEventListener('paste', paste)
+  }, [])
   useEffect(() => {
     const over = (e: DragEvent) => {
       if (!e.dataTransfer?.types.includes('Files')) return
@@ -86,7 +102,7 @@ export function App() {
       if (!e.dataTransfer?.types.includes('Files')) return
       e.preventDefault()
       setDragging(false)
-      latest.current(e.dataTransfer.files[0])
+      latest.current.openFile(e.dataTransfer.files[0])
     }
     addEventListener('dragover', over)
     addEventListener('dragleave', leave)
@@ -121,7 +137,12 @@ export function App() {
       }}
     />
   )
-  const overlay = dragging && <div className="drop">Drop the file to open it</div>
+  const overlay = (
+    <>
+      {dragging && <div className="drop">Drop the file to open it</div>}
+      {pasting && <PastePanel onOpen={(p) => open(p.name, async () => p.data)} onClose={() => setPasting(false)} />}
+    </>
+  )
 
   if (!tab) {
     return (
@@ -139,6 +160,9 @@ export function App() {
           <button className="solid big" disabled={!!busy} onClick={() => fileInput.current!.click()}>
             {busy || 'Open a file'}
           </button>
+          <button className="outline big" disabled={!!busy} onClick={() => setPasting(true)}>
+            Paste a table
+          </button>
           <button className="outline big" disabled={!!busy} onClick={() => open('Sample orders.csv', async () => new TextEncoder().encode(sampleCsv()).buffer as ArrayBuffer)}>
             Try sample data
           </button>
@@ -148,7 +172,7 @@ export function App() {
             {error}
           </p>
         )}
-        <p className="quiet">Or drop a file anywhere: Excel, CSV or OpenDocument. It is read inside your browser and never uploaded.</p>
+        <p className="quiet">Or drop a file anywhere: Excel, CSV, JSON or OpenDocument. You can also paste cells copied from another sheet or a web page. Everything is read inside your browser and never uploaded.</p>
       </main>
     )
   }
@@ -173,6 +197,9 @@ export function App() {
             </span>
           ))}
         </nav>
+        <button className="plain paste-open" onClick={() => setPasting(true)}>
+          Paste
+        </button>
         <button className="outline" onClick={() => fileInput.current!.click()}>
           Open a file
         </button>

@@ -8,7 +8,9 @@ Open a spreadsheet, highlight the columns and rows you need, and take them out i
 
 ## Use it
 
-- **Open** Excel (`.xlsx`, `.xlsm`, `.xlsb`, `.xls`), OpenDocument, CSV or TSV files.
+- **Open** Excel (`.xlsx`, `.xlsm`, `.xlsb`, `.xls`), OpenDocument, CSV, TSV, JSON or JSON Lines (`.jsonl`, `.ndjson`) files.
+- **Paste** cells copied from Excel, Google Sheets or a table on a web page: press Ctrl+V (⌘V on a Mac) anywhere on the page, or use **Paste a table**. CSV or JSON text works too.
+- **JSON** nested fields become columns named by their path, such as `address.city`. A list of records inside each record, such as an order's lines, gets its own tab with a `Row in …` column pointing back to its parent row. Lists of plain values, such as tags, are joined into one cell. A single object, such as an API reply, opens its lists of records first and its other fields on a last tab.
 - **Pick columns** by clicking their names, and **pick rows** by clicking their numbers (hold Shift for a range).
 - **Filter** by clicking any text value, or use the arrow beside a column name to sort and filter.
 - **Convert** to JSON, JSON Lines, CSV, SQL, Markdown or Excel. Choose, rename and reorder columns, and check the preview first.
@@ -42,6 +44,8 @@ Dependabot proposes updates every Monday. It may not cover SheetJS (`xlsx`), whi
 | File | Job |
 |---|---|
 | `src/workbook.ts` | Reads and writes spreadsheet files with SheetJS, and finds the header row |
+| `src/jsonImport.ts` | Turns JSON and JSON Lines into tabs, flattening nested fields |
+| `src/paste.ts`, `src/PastePanel.tsx` | Work out what was pasted (copied cells, a web table, CSV or JSON) and open it |
 | `src/worker.ts`, `src/client.ts` | Run that work on a separate thread so the page stays responsive |
 | `src/table.ts` | The table in memory: filtering, sorting, extracting |
 | `src/convert.ts` | Turns a selection into each output format |
