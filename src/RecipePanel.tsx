@@ -2,15 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { FORMATS } from './convert'
 import { Icon } from './Icon'
 import { copyTable, downloadTable } from './output'
-import { previewText, runRecipe, type Swaps } from './recipe'
+import { previewText, runRecipe, type Run, type Swaps } from './recipe'
 import { deleteRecipe, loadRecipes } from './recipeStore'
-import { plural, type Table, type View } from './table'
+import { plural, type Table } from './table'
 
 interface Props {
   table: Table
   fileName: string
   sheetName: string
-  onShow: (view: View) => void
+  onShow: (run: Run) => void
   onClose: () => void
 }
 
@@ -69,7 +69,7 @@ export function RecipePanel({ table, fileName, sheetName, onShow, onClose }: Pro
       {!recipe || !run || !format || !options || !name ? (
         <div className="recipes-empty">
           <h3>No recipes yet</h3>
-          <p>A recipe remembers your filters, columns, names and format, so you can repeat them on another file. Set up a selection, press Convert, then “Save as recipe”.</p>
+          <p>A recipe remembers your cleaning, filters, columns, names and format, so you can repeat them on another file. Set up a selection, press Convert, then “Save as recipe”.</p>
         </div>
       ) : (
         <div className="convert-body">
@@ -149,7 +149,7 @@ export function RecipePanel({ table, fileName, sheetName, onShow, onClose }: Pro
                 className="outline"
                 disabled={!run.output}
                 onClick={() => {
-                  onShow(run.view)
+                  onShow(run)
                   dialog.current!.close()
                 }}
               >

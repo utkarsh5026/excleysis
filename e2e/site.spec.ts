@@ -221,3 +221,56 @@ test('saves a recipe and repeats it on another file', async ({ page }) => {
   await recipes.getByRole('button', { name: 'Delete “Monthly West”' }).click()
   await expect(recipes).toContainText('No recipes yet')
 })
+
+test('cleans columns, undoes it, and repeats it from a recipe', async ({ page }) => {
+  const clean = page.getByRole('dialog', { name: 'Clean' })
+  const messy = 'Name,Pay\n  ann lee ,"$1,200.50"\nbo roe,$30\nbo roe,$30\n'
+  await upload(page, 'messy.csv', Buffer.from(messy))
+  await button(page, 'Clean').click()
+  await expect(clean).toContainText('Will change 1 cell.')
+  await clean.getByRole('button', { name: 'Apply' }).click()
+  await expect(clean.getByRole('status')).toHaveText('Changed 1 cell.')
+  await expect(clean.getByRole('button', { name: 'Apply' })).toBeDisabled()
+  await clean.getByRole('button', { name: 'Remove duplicates' }).click()
+  await expect(clean.getByLabel('Preview')).toContainText('Row 3: bo roe, $30')
+  await clean.getByRole('button', { name: 'Apply' }).click()
+  await clean.getByRole('button', { name: 'Undo' }).click()
+  await expect(clean).toContainText('Undid: Remove duplicate rows, all columns.')
+  await clean.getByRole('button', { name: 'Apply' }).click()
+  await clean.getByRole('button', { name: 'Close' }).click()
+  await expect(page.locator('.count')).toHaveText('2 rows')
+
+  await button(page, 'Sort and filter Pay').click()
+  await button(page, 'Clean this column').click()
+  await clean.getByRole('button', { name: 'Turn into numbers' }).click()
+  await clean.getByRole('button', { name: 'Apply' }).click()
+  await clean.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('cell', { name: '1200.5', exact: true })).toBeVisible()
+  await button(page, 'Undo cleaning').click()
+  await expect(page.getByRole('cell', { name: '$1,200.50' })).toBeVisible()
+
+  await button(page, 'Convert').click()
+  await button(page, 'Save as recipe').click()
+  await page.getByLabel('Recipe name').fill('Tidy')
+  await button(page, 'Save').click()
+  await page.reload()
+  await upload(page, 'next.csv', Buffer.from(messy))
+  await button(page, 'Recipes').click()
+  await button(page, 'Show in sheet').click()
+  await expect(page.locator('.count')).toHaveText('2 rows')
+  await expect(page.getByRole('cell', { name: 'ann lee', exact: true })).toBeVisible()
+  await button(page, 'Undo cleaning').click()
+  await expect(page.locator('.count')).toHaveText('3 rows')
+})
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`keeps the Clean panel readable in the ${theme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme })
+    await button(page, 'Try sample data').click()
+    await button(page, 'Clean').click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Change case' }).click()
+    // The preview is drawn a moment after the choice.
+    await expect(page.getByRole('columnheader', { name: 'After' })).toBeVisible()
+    expect(await page.evaluate(lowContrast, ['.clean-list h3', '.clean-list button', '.clean-list button[aria-current]', '.clean-about', '.options label', '.examples th', '.examples td span', '.examples td:last-child span', '.output footer span'])).toEqual([])
+  })
+}

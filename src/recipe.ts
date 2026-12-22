@@ -1,3 +1,4 @@
+import { applyOp, stepLabel, type CleanStep } from './clean'
 import type { Format, NameStyle, Options } from './convert'
 import { convert, styleName, uniqueNames } from './convert'
 import { extract, plural, serialToIso, visibleRows, emptyView, type Filter, type Table, type View } from './table'
@@ -11,6 +12,8 @@ export type RecipeFilter =
 export interface Recipe {
   id: string
   name: string
+  /** Runs before anything else. Recipes saved before cleaning existed have none. */
+  clean?: CleanStep[]
   filters: RecipeFilter[]
   query: string
   sort: { column: string; desc: boolean } | null
@@ -27,7 +30,7 @@ const shift = (n: number | null, by: number) => (n === null ? null : n + by)
 export function makeRecipe(
   table: Table,
   view: View,
-  output: Pick<Recipe, 'limit' | 'style' | 'format' | 'options'> & { fields: { col: number; rename: string | null }[] },
+  output: Pick<Recipe, 'clean' | 'limit' | 'style' | 'format' | 'options'> & { fields: { col: number; rename: string | null }[] },
   name: string,
 ): Recipe {
   const nameOf = (col: number) => table.columns[col].name
@@ -71,6 +74,9 @@ export interface Run {
   rows: number[]
   cols: number[]
   output: Table | null
+  /** The whole table after cleaning, which `view`, `rows` and `cols` refer to. */
+  table: Table
+  cleaned: CleanStep[]
   view: View
 }
 
@@ -95,12 +101,13 @@ function filterLabel(f: RecipeFilter): string {
 }
 
 export function runRecipe(table: Table, recipe: Recipe, off: string[] = [], swaps: Swaps = {}): Run {
+  let current = table
   const problems = new Map<string, Problem>()
   const find = (column: string, needsNumbers = false): number | null => {
     const swapped = Object.hasOwn(swaps, column)
-    const col = swapped ? swaps[column] : findColumn(table, column)
+    const col = swapped ? swaps[column] : findColumn(current, column)
     if (col === null) return null
-    const reason = col < 0 ? 'missing' : needsNumbers && table.columns[col].kind === 'text' ? 'text' : null
+    const reason = col < 0 ? 'missing' : needsNumbers && current.columns[col].kind === 'text' ? 'text' : null
     if (!reason) return col
     problems.set(column, { column, reason })
     return null
@@ -108,7 +115,7 @@ export function runRecipe(table: Table, recipe: Recipe, off: string[] = [], swap
 
   const steps: Step[] = []
   const view: View = { ...emptyView, filters: [] }
-  let rows = visibleRows(table, view)
+  let rows = visibleRows(current, view)
   const step = (id: string, label: string, apply: () => void) => {
     const skipped = off.includes(id)
     if (!skipped) apply()
@@ -116,10 +123,20 @@ export function runRecipe(table: Table, recipe: Recipe, off: string[] = [], swap
   }
   // Each filter only has to look at the rows the step before it kept.
   const narrow = (patch: Partial<View>) => {
-    const pass = new Set(visibleRows(table, { ...emptyView, ...patch }))
+    const pass = new Set(visibleRows(current, { ...emptyView, ...patch }))
     rows = rows.filter((r) => pass.has(r))
   }
 
+  const cleaned: CleanStep[] = []
+  recipe.clean?.forEach((s, i) =>
+    step(`clean-${i}`, stepLabel(s), () => {
+      const targets = s.columns ? s.columns.flatMap((name) => find(name) ?? []) : current.columns.map((_, c) => c)
+      if (!targets.length) return
+      cleaned.push({ ...s, columns: s.columns && targets.map((c) => current.columns[c].name) })
+      current = applyOp(current, targets, s.op).table
+      rows = visibleRows(current, view)
+    }),
+  )
   recipe.filters.forEach((f, i) =>
     step(`filter-${i}`, filterLabel(f), () => {
       const col = find(f.column, f.kind === 'range')
@@ -142,7 +159,7 @@ export function runRecipe(table: Table, recipe: Recipe, off: string[] = [], swap
       const col = find(column)
       if (col === null) return
       view.sort = { col, desc }
-      rows = visibleRows(table, view)
+      rows = visibleRows(current, view)
     })
   }
   if (recipe.limit !== null) {
@@ -153,7 +170,7 @@ export function runRecipe(table: Table, recipe: Recipe, off: string[] = [], swap
     })
   }
 
-  let fields = table.columns.map((c, col) => ({ col, name: styleName(c.name, recipe.style) }))
+  let fields = current.columns.map((c, col) => ({ col, name: styleName(c.name, recipe.style) }))
   step('fields', `Take ${plural(recipe.fields.length, 'column')}`, () => {
     // The saved name is kept even when another column stands in, so whatever reads the output keeps working.
     fields = recipe.fields.flatMap((f) => {
@@ -166,10 +183,10 @@ export function runRecipe(table: Table, recipe: Recipe, off: string[] = [], swap
   const names = uniqueNames(fields.map((f) => f.name))
   let output: Table | null = null
   if (!problems.size && cols.length && rows.length) {
-    const part = extract(table, cols, rows)
+    const part = extract(current, cols, rows)
     output = { ...part, columns: part.columns.map((c, i) => ({ ...c, name: names[i] })) }
   }
-  return { steps, problems: [...problems.values()], rows, cols, output, view: { ...view, picks: [...new Set(cols)], onlyPicks: true } }
+  return { steps, problems: [...problems.values()], rows, cols, output, table: current, cleaned, view: { ...view, picks: [...new Set(cols)], onlyPicks: true } }
 }
 
 const PREVIEW_ROWS = 20
