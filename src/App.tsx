@@ -23,6 +23,12 @@ interface Tab {
 }
 
 const ACCEPT = '.xlsx,.xlsm,.xlsb,.xls,.ods,.csv,.tsv,.txt,.json,.jsonl,.ndjson'
+
+/** Chrome and Edge hand over files opened with the installed app this way. TypeScript has no types for it yet. */
+interface LaunchQueue {
+  setConsumer(consumer: (launch: { files?: readonly FileSystemFileHandle[] }) => void): void
+}
+
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 let nextId = 1
 
@@ -74,9 +80,11 @@ export function App() {
   }
   const openFile = (file: File | undefined) => file && open(file.name, () => file.arrayBuffer())
 
-  const latest = useRef({ openFile, open })
+  const openHandle = (handle: FileSystemFileHandle | undefined) => handle && open(handle.name, async () => (await handle.getFile()).arrayBuffer())
+
+  const latest = useRef({ openFile, openHandle, open })
   useEffect(() => {
-    latest.current = { openFile, open }
+    latest.current = { openFile, openHandle, open }
   })
   // A paste anywhere on the page opens what was copied, unless it is going into a box or an open panel.
   useEffect(() => {
@@ -112,6 +120,11 @@ export function App() {
       removeEventListener('dragleave', leave)
       removeEventListener('drop', drop)
     }
+  }, [])
+
+  useEffect(() => {
+    const { launchQueue } = window as { launchQueue?: LaunchQueue }
+    launchQueue?.setConsumer(({ files }) => void latest.current.openHandle(files?.[0]))
   }, [])
 
   const tab = tabs.find((t) => t.id === active)
