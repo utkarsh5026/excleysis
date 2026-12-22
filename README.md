@@ -11,8 +11,9 @@ Open a spreadsheet, highlight the columns and rows you need, and take them out i
 - **Open** Excel (`.xlsx`, `.xlsm`, `.xlsb`, `.xls`), OpenDocument, CSV or TSV files.
 - **Pick columns** by clicking their names, and **pick rows** by clicking their numbers (hold Shift for a range).
 - **Filter** by clicking any text value, or use the arrow beside a column name to sort and filter.
+- **Clean up** messy data before you convert it: trim spaces, find and replace, fill empty cells, change case, split a column, turn text into dates, and remove duplicate or empty rows. Each step shows what it changed, can be taken back, and changes only the copy in your browser. Open it from the toolbar, or from a column's arrow menu.
 - **Convert** to JSON, JSON Lines, CSV, SQL, Markdown or Excel. Choose, rename and reorder columns, and check the preview first.
-- **Recipes** repeat a selection on another file. Save one from the Convert panel, open the next file, and run it. If a column is missing, you choose what to use instead. Recipes are stored in your browser and hold only the steps, including the values you filter or search by.
+- **Recipes** repeat a selection on another file, clean-up steps included. Save one from the Convert panel, open the next file, and run it. If a column is missing, you choose what to use instead. Recipes are stored in your browser and hold only the steps, including the values you filter or search by.
 - **Pull out** keeps the selection as a new tab; **Copy** pastes straight into Excel.
 - **Light or dark**: the page follows your device's setting. The sun or moon button at the top switches between Light, Dark and Match system, and remembers your pick.
 
@@ -45,6 +46,7 @@ Dependabot proposes updates every Monday. It may not cover SheetJS (`xlsx`), whi
 | `src/worker.ts`, `src/client.ts` | Run that work on a separate thread so the page stays responsive |
 | `src/table.ts` | The table in memory: filtering, sorting, extracting |
 | `src/convert.ts` | Turns a selection into each output format |
+| `src/clean.ts`, `src/CleanPanel.tsx` | Clean-up steps, and the panel that adds them |
 | `src/recipe.ts`, `src/recipeStore.ts` | Runs a saved recipe on a table, and keeps recipes in the browser |
 | `src/Grid.tsx` | Draws only the cells on screen |
 | `src/styles.css`, `src/theme.ts`, `public/theme.js` | Colors live in CSS variables with a light and a dark set; `theme.js` applies a saved pick before the page draws |
@@ -55,5 +57,6 @@ The built page has a content security policy that blocks network requests from i
 
 - Formulas are read as their last saved results, and exports contain values, not formulas.
 - Only the first cell of a merged range has a value.
-- Dates in CSV files stay as text.
+- Dates in CSV files stay as text until you turn them into dates with Clean up.
+- Clean-up runs in the page itself, so on very large sheets each step can take a moment.
 - Very large files take a while to open: 200,000 rows by 30 columns took about 16 seconds in testing.

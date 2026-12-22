@@ -1,3 +1,4 @@
+import { isCleanStep } from './clean'
 import { FORMATS } from './convert'
 import type { Recipe } from './recipe'
 
@@ -13,6 +14,8 @@ function isRecipe(x: unknown): x is Recipe {
     typeof x.id === 'string' &&
     typeof x.name === 'string' &&
     typeof x.query === 'string' &&
+    // Recipes saved before clean-up existed have none.
+    (x.cleanup === undefined || (Array.isArray(x.cleanup) && x.cleanup.every(isCleanStep))) &&
     isNumberOrNull(x.limit) &&
     (x.sort === null || (isObject(x.sort) && typeof x.sort.column === 'string')) &&
     Array.isArray(x.fields) &&
@@ -28,7 +31,7 @@ function isRecipe(x: unknown): x is Recipe {
 export function loadRecipes(): Recipe[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]')
-    return Array.isArray(saved) ? saved.filter(isRecipe) : []
+    return Array.isArray(saved) ? saved.filter(isRecipe).map((r) => ({ ...r, cleanup: (r as Partial<Recipe>).cleanup ?? [] })) : []
   } catch {
     return []
   }

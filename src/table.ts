@@ -43,6 +43,13 @@ export interface View {
 
 export const emptyView: View = { picks: [], rowPicks: [], filters: [], sort: null, query: '', onlyPicks: false }
 
+/** CSV has no types. Plain numbers become numbers; anything else, such as "00123", stays exactly as written. */
+export function readNumber(t: string): number | string {
+  if (/^-?(0|[1-9]\d{0,14})(\.\d+)?$/.test(t)) return Number(t)
+  if (/^-?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(t)) return Number(t.replaceAll(',', ''))
+  return t
+}
+
 export const plural = (n: number, word: string) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`
 
 export function textAt(column: Column, row: number): string {

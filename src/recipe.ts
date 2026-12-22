@@ -1,3 +1,4 @@
+import { applyClean, cleanLabel, describeChange, type CleanStep } from './clean'
 import type { Format, NameStyle, Options } from './convert'
 import { convert, styleName, uniqueNames } from './convert'
 import { extract, plural, serialToIso, visibleRows, emptyView, type Filter, type Table, type View } from './table'
@@ -11,6 +12,8 @@ export type RecipeFilter =
 export interface Recipe {
   id: string
   name: string
+  /** Clean-up runs first, so everything after it sees the cleaned table. */
+  cleanup: CleanStep[]
   filters: RecipeFilter[]
   query: string
   sort: { column: string; desc: boolean } | null
@@ -27,12 +30,13 @@ const shift = (n: number | null, by: number) => (n === null ? null : n + by)
 export function makeRecipe(
   table: Table,
   view: View,
-  output: Pick<Recipe, 'limit' | 'style' | 'format' | 'options'> & { fields: { col: number; rename: string | null }[] },
+  output: Pick<Recipe, 'limit' | 'style' | 'format' | 'options'> & { fields: { col: number; rename: string | null }[]; cleanup?: CleanStep[] },
   name: string,
 ): Recipe {
   const nameOf = (col: number) => table.columns[col].name
   return {
     ...output,
+    cleanup: output.cleanup ?? [],
     id: crypto.randomUUID(),
     name,
     query: view.query.trim(),
@@ -62,6 +66,8 @@ export interface Step {
   off: boolean
   /** Rows left after this step. */
   rows: number
+  /** What a clean-up step changed. */
+  note?: string
 }
 
 export interface Run {
@@ -71,6 +77,9 @@ export interface Run {
   rows: number[]
   cols: number[]
   output: Table | null
+  /** The clean-up steps that ran, naming the columns they found, so the sheet can show the same table. */
+  cleanup: CleanStep[]
+  /** `rows`, `cols` and `view` point into the sheet after `cleanup`. */
   view: View
 }
 
@@ -94,7 +103,9 @@ function filterLabel(f: RecipeFilter): string {
   return f.max === null ? `Keep ${f.column} from ${show(f.min)}` : `Keep ${f.column} ${show(f.min)} to ${show(f.max)}`
 }
 
-export function runRecipe(table: Table, recipe: Recipe, off: string[] = [], swaps: Swaps = {}): Run {
+export function runRecipe(source: Table, recipe: Recipe, off: string[] = [], swaps: Swaps = {}): Run {
+  // Clean-up never moves a column, only adds some at the end, so a stand-in's position holds at every step.
+  let table = source
   const problems = new Map<string, Problem>()
   const find = (column: string, needsNumbers = false): number | null => {
     const swapped = Object.hasOwn(swaps, column)
@@ -109,16 +120,28 @@ export function runRecipe(table: Table, recipe: Recipe, off: string[] = [], swap
   const steps: Step[] = []
   const view: View = { ...emptyView, filters: [] }
   let rows = visibleRows(table, view)
-  const step = (id: string, label: string, apply: () => void) => {
+  const step = (id: string, label: string, apply: () => string | void) => {
     const skipped = off.includes(id)
-    if (!skipped) apply()
-    steps.push({ id, label, off: skipped, rows: rows.length })
+    const note = skipped ? undefined : apply()
+    steps.push({ id, label, off: skipped, rows: rows.length, ...(note ? { note } : {}) })
   }
   // Each filter only has to look at the rows the step before it kept.
   const narrow = (patch: Partial<View>) => {
     const pass = new Set(visibleRows(table, { ...emptyView, ...patch }))
     rows = rows.filter((r) => pass.has(r))
   }
+
+  const cleanup: CleanStep[] = []
+  recipe.cleanup.forEach((c, i) =>
+    step(`clean-${i}`, cleanLabel(c), () => {
+      const result = applyClean(table, c, (column) => find(column))
+      if (!result) return
+      table = result.table
+      rows = visibleRows(table, emptyView)
+      cleanup.push(result.step)
+      return describeChange(result)
+    }),
+  )
 
   recipe.filters.forEach((f, i) =>
     step(`filter-${i}`, filterLabel(f), () => {
@@ -169,7 +192,7 @@ export function runRecipe(table: Table, recipe: Recipe, off: string[] = [], swap
     const part = extract(table, cols, rows)
     output = { ...part, columns: part.columns.map((c, i) => ({ ...c, name: names[i] })) }
   }
-  return { steps, problems: [...problems.values()], rows, cols, output, view: { ...view, picks: [...new Set(cols)], onlyPicks: true } }
+  return { steps, problems: [...problems.values()], rows, cols, output, cleanup, view: { ...view, picks: [...new Set(cols)], onlyPicks: true } }
 }
 
 const PREVIEW_ROWS = 20

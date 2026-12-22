@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { CleanStep } from './clean'
 import { FORMATS, styleName, uniqueNames, type Format, type JsonShape, type NameStyle, type Options } from './convert'
 import { Icon } from './Icon'
 import { copyTable, downloadTable } from './output'
@@ -13,6 +14,8 @@ interface Props {
   rows: number[]
   /** Where the selection came from, for saving it as a recipe. */
   view: View
+  /** Clean-up steps behind `table`, saved with a recipe. */
+  cleanup: CleanStep[]
   name: string
   onClose: () => void
 }
@@ -26,7 +29,7 @@ interface Field {
 
 const PREVIEW_ROWS = 20
 
-export function ConvertPanel({ table, cols, rows, view, name, onClose }: Props) {
+export function ConvertPanel({ table, cols, rows, view, cleanup, name, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [format, setFormat] = useState<Format>('json')
   const [style, setStyle] = useState<NameStyle>('keep')
@@ -72,7 +75,7 @@ export function ConvertPanel({ table, cols, rows, view, name, onClose }: Props) 
   const save = () => {
     const title = recipeName!.trim()
     try {
-      saveRecipe(makeRecipe(table, view, { fields: used, style, limit: limit === '' ? null : max, format, options: opts }, title))
+      saveRecipe(makeRecipe(table, view, { fields: used, cleanup, style, limit: limit === '' ? null : max, format, options: opts }, title))
       setRecipeName(null)
       say(`Saved “${title}”`)
     } catch {
@@ -196,7 +199,7 @@ export function ConvertPanel({ table, cols, rows, view, name, onClose }: Props) 
                 Cancel
               </button>
               <p>
-                Saves these steps in this browser. The values you filter or search by are part of them; the rest of your data is not saved.
+                Saves these steps in this browser{cleanup.length > 0 && `, after your ${plural(cleanup.length, 'clean-up step')}`}. The values you filter or search by are part of them; the rest of your data is not saved.
                 {view.rowPicks.length > 0 && ' Rows picked by hand are not saved, because other files have different rows.'}
               </p>
             </form>

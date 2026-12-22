@@ -262,9 +262,24 @@ h3 { margin: 0; }
 .save label { flex: 1 1 200px; display: grid; gap: 3px; font-weight: 500; }
 .save .solid { min-height: 36px; }
 .save p { flex-basis: 100%; font-size: 13px; color: var(--soft); }
+.step-note { display: block; font-size: 12px; color: var(--soft); }
+.fields.clean-steps { width: 360px; overflow-y: auto; }
+.clean-steps .steps { max-height: none; padding: 8px 12px 12px 16px; }
+.clean-steps .steps li { gap: 8px; padding: 4px 0; }
+.clean-form { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 12px 14px; padding: 16px 18px; }
+.clean-form > label:not(.check) { display: grid; gap: 3px; font-size: 13px; color: var(--soft); min-width: 200px; }
+.clean-form input, .clean-form select { color: var(--ink); font-size: 14px; }
+.clean-form .check { display: flex; align-items: center; gap: 8px; align-self: end; height: 36px; }
+.clean-cols { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0 18px; max-height: 220px; overflow-y: auto; margin: 0; padding: 0; border: 0; }
+.clean-cols legend { padding: 0 0 4px; font-size: 13px; color: var(--soft); }
+.clean-help, .clean-preview { flex-basis: 100%; max-width: 64ch; }
+.clean-help { color: var(--soft); }
+.clean-preview { font-weight: 600; }
+.menu-clean { align-self: flex-start; }
 
 @media (max-width: 760px) {
   .fields.recipe-list { width: 100%; max-height: 150px; }
+  .fields.clean-steps { width: 100%; }
   .rail { position: absolute; z-index: 5; inset: 0 auto 0 0; box-shadow: 8px 0 24px var(--shadow); }
   .sheet { position: relative; }
   .sheet > main { width: 100%; }

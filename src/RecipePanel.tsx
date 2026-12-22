@@ -2,15 +2,17 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { FORMATS } from './convert'
 import { Icon } from './Icon'
 import { copyTable, downloadTable } from './output'
+import type { CleanStep } from './clean'
 import { previewText, runRecipe, type Swaps } from './recipe'
 import { deleteRecipe, loadRecipes } from './recipeStore'
 import { plural, type Table, type View } from './table'
 
 interface Props {
+  /** The sheet as read from the file, before any clean-up: the recipe brings its own. */
   table: Table
   fileName: string
   sheetName: string
-  onShow: (view: View) => void
+  onShow: (view: View, cleanup: CleanStep[]) => void
   onClose: () => void
 }
 
@@ -69,7 +71,7 @@ export function RecipePanel({ table, fileName, sheetName, onShow, onClose }: Pro
       {!recipe || !run || !format || !options || !name ? (
         <div className="recipes-empty">
           <h3>No recipes yet</h3>
-          <p>A recipe remembers your filters, columns, names and format, so you can repeat them on another file. Set up a selection, press Convert, then “Save as recipe”.</p>
+          <p>A recipe remembers your clean-up steps, filters, columns, names and format, so you can repeat them on another file. Set up a selection, press Convert, then “Save as recipe”.</p>
         </div>
       ) : (
         <div className="convert-body">
@@ -78,6 +80,7 @@ export function RecipePanel({ table, fileName, sheetName, onShow, onClose }: Pro
               <button key={r.id} aria-current={r.id === id ? 'true' : undefined} onClick={() => choose(r.id)}>
                 <strong>{r.name}</strong>
                 <span>
+                  {r.cleanup.length > 0 && `${plural(r.cleanup.length, 'clean-up step')}, `}
                   {plural(r.fields.length, 'column')} to {FORMATS.find((f) => f.id === r.format)!.label}
                 </span>
               </button>
@@ -93,7 +96,10 @@ export function RecipePanel({ table, fileName, sheetName, onShow, onClose }: Pro
                 <li key={s.id} className={s.off ? 'off' : ''}>
                   <label className="step-name">
                     <input type="checkbox" checked={!s.off} onChange={() => setOff(s.off ? off.filter((x) => x !== s.id) : [...off, s.id])} />
-                    {s.label}
+                    <span>
+                      {s.label}
+                      {s.note && <small className="step-note">{s.note}</small>}
+                    </span>
                   </label>
                   <span>{s.off ? 'Skipped' : plural(s.rows, 'row')}</span>
                 </li>
@@ -149,7 +155,7 @@ export function RecipePanel({ table, fileName, sheetName, onShow, onClose }: Pro
                 className="outline"
                 disabled={!run.output}
                 onClick={() => {
-                  onShow(run.view)
+                  onShow(run.view, run.cleanup)
                   dialog.current!.close()
                 }}
               >

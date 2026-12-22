@@ -1,14 +1,7 @@
 import * as XLSX from 'xlsx'
-import { summarise, textAt, type Column, type Kind, type Table, type Value } from './table'
+import { readNumber, summarise, textAt, type Column, type Kind, type Table, type Value } from './table'
 
 type Row = (XLSX.CellObject | undefined)[]
-
-/** CSV has no types. Plain numbers become numbers; anything else, such as "00123", stays exactly as written. */
-function csvValue(t: string): number | string {
-  if (/^-?(0|[1-9]\d{0,14})(\.\d+)?$/.test(t)) return Number(t)
-  if (/^-?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(t)) return Number(t.replaceAll(',', ''))
-  return t
-}
 
 export function openWorkbook(data: ArrayBuffer, fileName: string): XLSX.WorkBook {
   const opts = { dense: true, cellNF: true, cellFormula: false, cellHTML: false } as const
@@ -24,7 +17,7 @@ export function openWorkbook(data: ArrayBuffer, fileName: string): XLSX.WorkBook
   for (const row of rowsOf(book.Sheets[book.SheetNames[0]])) {
     for (const cell of row ?? []) {
       if (cell?.t !== 's') continue
-      const v = csvValue(String(cell.v))
+      const v = readNumber(String(cell.v))
       if (typeof v === 'number') Object.assign(cell, { t: 'n', v, w: String(cell.v) })
     }
   }

@@ -1,4 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { carryView, cleanTable, removesRows, type CleanResult, type CleanStep } from './clean'
+import { CleanPanel } from './CleanPanel'
 import { call } from './client'
 import { ColumnMenu } from './ColumnMenu'
 import { ColumnRail } from './ColumnRail'
@@ -15,10 +17,17 @@ interface Tab {
   name: string
   /** The workbook sheet behind this tab, or null for a pull-out. */
   sheet: string | null
-  /** Loaded the first time the tab is opened. */
+  /** As read from the file. Loaded the first time the tab is opened. */
+  source: Table | null
+  cleanup: CleanStep[]
+  /** What the sheet shows: `source` after the clean-up steps. */
   table: Table | null
+  results: (CleanResult | null)[]
   view: View
 }
+
+const fresh = { source: null, cleanup: [], table: null, results: [], view: emptyView }
+const cleaned = (source: Table, cleanup: CleanStep[]) => ({ source, cleanup, ...cleanTable(source, cleanup) })
 
 const ACCEPT = '.xlsx,.xlsm,.xlsb,.xls,.ods,.csv,.tsv,.txt'
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -44,7 +53,8 @@ export function App() {
     setBusy(`Reading ${tab.name}`)
     try {
       const table = await call('read', tab.sheet!, headerRow)
-      if (mine === request.current) patchTab(tab.id, { table, view: emptyView })
+      // Clean-up steps stay when the header row changes; a step whose column is gone is skipped.
+      if (mine === request.current) patchTab(tab.id, { ...cleaned(table, tab.cleanup), view: emptyView })
     } catch (e) {
       if (mine === request.current) setError(`Could not read ${tab.name}: ${message(e)}`)
     } finally {
@@ -59,7 +69,7 @@ export function App() {
     try {
       const sheets = await call('open', await read(), name)
       if (mine !== request.current) return
-      const next = sheets.map((sheet): Tab => ({ id: nextId++, name: sheet, sheet, table: null, view: emptyView }))
+      const next = sheets.map((sheet): Tab => ({ ...fresh, id: nextId++, name: sheet, sheet }))
       setFileName(name)
       setTabs(next)
       await load(next[0])
@@ -100,7 +110,7 @@ export function App() {
 
   const tab = tabs.find((t) => t.id === active)
   const pullOut = (table: Table, name: string) => {
-    const next: Tab = { id: nextId++, name, sheet: null, table, view: emptyView }
+    const next: Tab = { ...fresh, ...cleaned(table, []), id: nextId++, name, sheet: null }
     setTabs([...tabs, next])
     setActive(next.id)
   }
@@ -184,7 +194,20 @@ export function App() {
         </p>
       )}
       {tab.table ? (
-        <Sheet key={tab.id} fileName={fileName} tab={{ ...tab, table: tab.table }} busy={busy} onView={(view) => patchTab(tab.id, { view })} onHeader={(n) => load(tab, n)} onPullOut={pullOut} />
+        <Sheet
+          key={tab.id}
+          fileName={fileName}
+          tab={{ ...tab, table: tab.table, source: tab.source! }}
+          busy={busy}
+          onView={(view) => patchTab(tab.id, { view })}
+          onCleanup={(cleanup, view) => {
+            const next = cleaned(tab.source!, cleanup)
+            const sameRows = next.table.rowCount === tab.table!.rowCount && JSON.stringify(cleanup.filter(removesRows)) === JSON.stringify(tab.cleanup.filter(removesRows))
+            patchTab(tab.id, { ...next, view: view ?? carryView(tab.table!, next.table, tab.view, sameRows) })
+          }}
+          onHeader={(n) => load(tab, n)}
+          onPullOut={pullOut}
+        />
       ) : (
         <p className="loading" role="status">
           {busy}
@@ -204,14 +227,16 @@ function chipText(table: Table, f: Filter): string {
 
 interface SheetProps {
   fileName: string
-  tab: Tab & { table: Table }
+  tab: Tab & { table: Table; source: Table }
   busy: string
   onView: (view: View) => void
+  /** New clean-up steps. Without a view, the current one is carried over. */
+  onCleanup: (cleanup: CleanStep[], view?: View) => void
   onHeader: (row: number) => void
   onPullOut: (table: Table, name: string) => void
 }
 
-function Sheet({ fileName, tab, busy, onView, onHeader, onPullOut }: SheetProps) {
+function Sheet({ fileName, tab, busy, onView, onCleanup, onHeader, onPullOut }: SheetProps) {
   const { table, view } = tab
   const [dense, setDense] = useState(false)
   const [rail, setRail] = useState(() => window.innerWidth > 760)
@@ -219,6 +244,8 @@ function Sheet({ fileName, tab, busy, onView, onHeader, onPullOut }: SheetProps)
   const [reveal, setReveal] = useState<{ col: number } | null>(null)
   const [converting, setConverting] = useState(false)
   const [recipes, setRecipes] = useState(false)
+  // The column to start with, or '' for none; null while the panel is closed.
+  const [cleaning, setCleaning] = useState<string | null>(null)
   const [copied, setCopied] = useState('')
   const lastRow = useRef(0)
 
@@ -285,6 +312,9 @@ function Sheet({ fileName, tab, busy, onView, onHeader, onPullOut }: SheetProps)
           <button className="plain" aria-pressed={rail} onClick={() => setRail(!rail)}>
             Columns
           </button>
+          <button className="plain" onClick={() => setCleaning('')}>
+            Clean up{tab.cleanup.length > 0 && ` (${tab.cleanup.length})`}
+          </button>
           <label className="search">
             <Icon name="search" />
             <input type="search" aria-label="Find in sheet" placeholder="Find in sheet" value={view.query} onChange={(e) => set({ query: e.target.value })} />
@@ -345,9 +375,24 @@ function Sheet({ fileName, tab, busy, onView, onHeader, onPullOut }: SheetProps)
           </button>
         </section>
       </main>
-      {menu && <ColumnMenu key={menu.col} table={table} col={menu.col} anchor={menu.anchor} view={view} onChange={set} onClose={() => setMenu(null)} />}
-      {converting && <ConvertPanel table={table} cols={outCols} rows={outRows} view={view} name={label} onClose={() => setConverting(false)} />}
-      {recipes && <RecipePanel table={table} fileName={fileName} sheetName={tab.name} onShow={onView} onClose={() => setRecipes(false)} />}
+      {menu && (
+        <ColumnMenu
+          key={menu.col}
+          table={table}
+          col={menu.col}
+          anchor={menu.anchor}
+          view={view}
+          onChange={set}
+          onClean={() => {
+            setCleaning(table.columns[menu.col].name)
+            setMenu(null)
+          }}
+          onClose={() => setMenu(null)}
+        />
+      )}
+      {cleaning !== null && <CleanPanel table={table} startRows={tab.source.rowCount} sheetName={tab.name} steps={tab.cleanup} results={tab.results} column={cleaning || null} onChange={(steps) => onCleanup(steps)} onClose={() => setCleaning(null)} />}
+      {converting && <ConvertPanel table={table} cols={outCols} rows={outRows} view={view} cleanup={tab.cleanup} name={label} onClose={() => setConverting(false)} />}
+      {recipes && <RecipePanel table={tab.source} fileName={fileName} sheetName={tab.name} onShow={(shown, cleanup) => onCleanup(cleanup, shown)} onClose={() => setRecipes(false)} />}
     </div>
   )
 }

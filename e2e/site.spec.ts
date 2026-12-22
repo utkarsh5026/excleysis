@@ -171,7 +171,7 @@ for (const [theme, system] of [['light', 'dark'], ['dark', 'light']] as const) {
     expect(await page.evaluate(lowContrast, sheet)).toEqual([])
 
     await button(page, 'Sort and filter Region').click()
-    expect(await page.evaluate(lowContrast, ['.menu .segments button', '.menu-list span', '.menu-list small'])).toEqual([])
+    expect(await page.evaluate(lowContrast, ['.menu .segments button', '.menu-list span', '.menu-list small', '.menu-clean'])).toEqual([])
     await page.keyboard.press('Escape')
 
     await button(page, 'Convert').click()
@@ -182,6 +182,12 @@ for (const [theme, system] of [['light', 'dark'], ['dark', 'light']] as const) {
 
     await button(page, 'Recipes').click()
     expect(await page.evaluate(lowContrast, ['.recipe-on', '.recipes-empty h3', '.recipes-empty p'])).toEqual([])
+    await button(page, 'Close').click()
+
+    await button(page, 'Clean up').click()
+    expect(await page.evaluate(lowContrast, ['.clean-steps .quiet', '.clean-form > label', '.clean-help', '.clean-preview', '.output footer span'])).toEqual([])
+    await button(page, 'Add step').click()
+    expect(await page.evaluate(lowContrast, ['.clean-steps .step-name', '.step-note'])).toEqual([])
   })
 }
 
@@ -220,4 +226,61 @@ test('saves a recipe and repeats it on another file', async ({ page }) => {
   await recipes.getByRole('button', { name: 'Delete recipe' }).click()
   await recipes.getByRole('button', { name: 'Delete “Monthly West”' }).click()
   await expect(recipes).toContainText('No recipes yet')
+})
+
+test('cleans up a sheet and repeats the clean-up in a recipe', async ({ page }) => {
+  const clean = page.getByRole('dialog', { name: 'Clean up' })
+  const recipes = page.getByRole('dialog', { name: 'Recipes' })
+  const addStep = async (step: string, column?: string) => {
+    await clean.getByLabel('Step', { exact: true }).selectOption({ label: step })
+    if (column) await clean.getByLabel('Column', { exact: true }).selectOption({ label: column })
+    await clean.getByRole('button', { name: 'Add step' }).click()
+  }
+  await upload(page, 'september.csv', Buffer.from('Name,Joined,Plan\n  ada  lovelace ,25/12/2025,pro\nada lovelace,25/12/2025,pro\ngrace hopper,03/01/2026,free'))
+  await button(page, 'Clean up').click()
+
+  await addStep('Trim spaces')
+  await expect(clean.getByRole('listitem').nth(1)).toContainText('Trim spaces in every columnChanged 1 cell')
+  await addStep('Remove duplicate rows')
+  await expect(clean).toContainText('Removed 1 row')
+  await addStep('Change case', 'Name')
+  await clean.getByLabel('Step', { exact: true }).selectOption({ label: 'Turn text into dates' })
+  await clean.getByLabel('Column', { exact: true }).selectOption({ label: 'Joined' })
+  await expect(clean).toContainText('only make sense day first')
+  await expect(clean.getByRole('status')).toHaveText('2 cells turned into dates.')
+  await clean.getByRole('button', { name: 'Add step' }).click()
+  await clean.getByRole('button', { name: 'Done' }).click()
+
+  await expect(page.getByText('2 rows', { exact: true })).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'Ada Lovelace', exact: true })).toBeVisible()
+  await expect(page.getByRole('cell', { name: '2025-12-25', exact: true })).toBeVisible()
+
+  // A step can be taken back, and the sheet follows.
+  await button(page, 'Clean up (4)').click()
+  await clean.getByRole('button', { name: 'Remove step: Remove duplicate rows' }).click()
+  await clean.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByText('3 rows', { exact: true })).toBeVisible()
+  await button(page, 'Clean up (3)').click()
+  await addStep('Remove duplicate rows')
+  await clean.getByRole('button', { name: 'Done' }).click()
+
+  await button(page, 'Convert').click()
+  await button(page, 'Save as recipe').click()
+  await page.getByLabel('Recipe name').fill('Signups')
+  await expect(page.getByText('after your 4 clean-up steps')).toBeVisible()
+  await button(page, 'Save').click()
+  await expect(page.getByText('Saved “Signups”')).toBeVisible()
+
+  await page.reload()
+  await upload(page, 'october.csv', Buffer.from('name,joined,plan\nzed  zero ,15/10/2026,pro\nzed zero,15/10/2026,pro'))
+  await button(page, 'Recipes').click()
+  await expect(recipes).toContainText('4 clean-up steps, 3 columns to JSON')
+  await expect(recipes).toContainText('Removed 1 row')
+  await expect(recipes.getByLabel('Preview')).toContainText('"Name": "Zed Zero"')
+  await expect(recipes.getByLabel('Preview')).toContainText('"Joined": "2026-10-15"')
+
+  await recipes.getByRole('button', { name: 'Show in sheet' }).click()
+  await expect(button(page, 'Clean up (4)')).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'Zed Zero', exact: true })).toBeVisible()
+  await expect(page.getByText('1 row', { exact: true })).toBeVisible()
 })

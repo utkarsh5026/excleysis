@@ -7,12 +7,13 @@ interface Props {
   anchor: DOMRect
   view: View
   onChange: (patch: Partial<View>) => void
+  onClean: () => void
   onClose: () => void
 }
 
 const LIMIT = 200
 
-export function ColumnMenu({ table, col, anchor, view, onChange, onClose }: Props) {
+export function ColumnMenu({ table, col, anchor, view, onChange, onClean, onClose }: Props) {
   const column = table.columns[col]
   const box = useRef<HTMLDivElement>(null)
   const [find, setFind] = useState('')
@@ -93,6 +94,9 @@ export function ColumnMenu({ table, col, anchor, view, onChange, onClose }: Prop
           ))}
         </div>
       )}
+      <button className="link menu-clean" onClick={onClean}>
+        Clean up this column
+      </button>
     </div>
   )
 }
