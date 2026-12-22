@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { call } from './client'
-import { CleanPanel } from './CleanPanel'
+import { CleanPanel, type Mode } from './CleanPanel'
 import { carryView, stepLabel, type CleanStep } from './clean'
 import { ColumnMenu } from './ColumnMenu'
 import { ColumnRail } from './ColumnRail'
@@ -9,6 +9,7 @@ import { Grid } from './Grid'
 import { Icon } from './Icon'
 import { RecipePanel } from './RecipePanel'
 import { sampleCsv } from './sample'
+import { SummaryPanel } from './SummaryPanel'
 import { ThemeButton } from './ThemeButton'
 import { describeNumbers, emptyView, extract, plural, serialToIso, toTsv, visibleRows, type Filter, type Table, type View } from './table'
 
@@ -240,7 +241,8 @@ function Sheet({ fileName, tab, busy, onChange, onHeader, onPullOut }: SheetProp
   const [reveal, setReveal] = useState<{ col: number } | null>(null)
   const [converting, setConverting] = useState(false)
   /** Open on these columns, or on all of them when `cols` is null. */
-  const [cleaning, setCleaning] = useState<{ cols: number[] | null } | null>(null)
+  const [cleaning, setCleaning] = useState<{ mode: Mode; cols: number[] | null } | null>(null)
+  const [summing, setSumming] = useState(false)
   const [recipes, setRecipes] = useState(false)
   const [copied, setCopied] = useState('')
   const lastRow = useRef(0)
@@ -325,7 +327,7 @@ function Sheet({ fileName, tab, busy, onChange, onHeader, onPullOut }: SheetProp
           </span>
           {last && (
             <button className="plain" title={last} onClick={undo}>
-              Undo cleaning
+              Undo change
             </button>
           )}
           {tab.sheet !== null && (
@@ -371,8 +373,14 @@ function Sheet({ fileName, tab, busy, onChange, onHeader, onPullOut }: SheetProp
           <button className="outline" disabled={!outRows.length} onClick={() => onPullOut(extract(table, outCols, outRows), label)}>
             Pull out
           </button>
-          <button className="outline" disabled={!table.rowCount} onClick={() => setCleaning({ cols: picks.length ? picks : null })}>
+          <button className="outline" disabled={!table.rowCount} onClick={() => setCleaning({ mode: 'clean', cols: picks.length ? picks : null })}>
             Clean
+          </button>
+          <button className="outline" disabled={!table.rowCount} onClick={() => setCleaning({ mode: 'calculate', cols: picks.length ? picks : null })}>
+            Calculate
+          </button>
+          <button className="outline" disabled={!outRows.length} onClick={() => setSumming(true)}>
+            Summarize
           </button>
           <button className="outline" onClick={() => setRecipes(true)}>
             Recipes
@@ -392,13 +400,18 @@ function Sheet({ fileName, tab, busy, onChange, onHeader, onPullOut }: SheetProp
           onChange={set}
           onClean={() => {
             setMenu(null)
-            setCleaning({ cols: [menu.col] })
+            setCleaning({ mode: 'clean', cols: [menu.col] })
+          }}
+          onCalculate={() => {
+            setMenu(null)
+            setCleaning({ mode: 'calculate', cols: [menu.col] })
           }}
           onClose={() => setMenu(null)}
         />
       )}
       {cleaning && (
         <CleanPanel
+          mode={cleaning.mode}
           table={table}
           picked={cleaning.cols}
           last={last}
@@ -407,6 +420,7 @@ function Sheet({ fileName, tab, busy, onChange, onHeader, onPullOut }: SheetProp
           onClose={() => setCleaning(null)}
         />
       )}
+      {summing && <SummaryPanel table={table} rows={outRows} picks={picks} onOpen={onPullOut} onClose={() => setSumming(false)} />}
       {converting && <ConvertPanel table={table} cols={outCols} rows={outRows} view={view} clean={tab.clean} name={label} onClose={() => setConverting(false)} />}
       {recipes && <RecipePanel table={table} fileName={fileName} sheetName={tab.name} onShow={(run) => (run.table === table ? onChange({ view: run.view }) : change(run.table, run.view, run.cleaned))} onClose={() => setRecipes(false)} />}
     </div>
