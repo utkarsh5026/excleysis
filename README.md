@@ -19,6 +19,8 @@ npm run dev
 
 `npm test` runs the tests. `npm run build` writes the site to `dist/`, which any static host can serve.
 
+Every change to `main` is tested and published to GitHub Pages by `.github/workflows/site.yml`. The repository's Pages source must be set to **GitHub Actions**.
+
 ## How it fits together
 
 | File | Job |
