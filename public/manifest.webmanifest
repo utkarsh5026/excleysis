@@ -1,0 +1,30 @@
+{
+  "name": "Excleysis",
+  "short_name": "Excleysis",
+  "description": "Open an Excel file, highlight the part you need and pull it out. Files stay on your device.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "launch_handler": { "client_mode": "navigate-new" },
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": {
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
+        "application/vnd.ms-excel.sheet.macroEnabled.12": [".xlsm"],
+        "application/vnd.ms-excel.sheet.binary.macroEnabled.12": [".xlsb"],
+        "application/vnd.ms-excel": [".xls"],
+        "application/vnd.oasis.opendocument.spreadsheet": [".ods"],
+        "text/csv": [".csv"],
+        "text/tab-separated-values": [".tsv"]
+      },
+      "launch_type": "multiple-clients"
+    }
+  ]
+}
