@@ -6,7 +6,7 @@ import { ConvertPanel } from './ConvertPanel'
 import { Grid } from './Grid'
 import { Icon } from './Icon'
 import { sampleCsv } from './sample'
-import { describeNumbers, emptyView, extract, serialToIso, toTsv, visibleRows, type Filter, type Table, type View } from './table'
+import { describeNumbers, emptyView, extract, plural, serialToIso, toTsv, visibleRows, type Filter, type Table, type View } from './table'
 
 interface Tab {
   id: number
@@ -19,7 +19,6 @@ interface Tab {
 }
 
 const ACCEPT = '.xlsx,.xlsm,.xlsb,.xls,.ods,.csv,.tsv,.txt'
-const plural = (n: number, word: string) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 let nextId = 1
 
@@ -71,7 +70,9 @@ export function App() {
   const openFile = (file: File | undefined) => file && open(file.name, () => file.arrayBuffer())
 
   const latest = useRef(openFile)
-  latest.current = openFile
+  useEffect(() => {
+    latest.current = openFile
+  })
   useEffect(() => {
     const over = (e: DragEvent) => {
       if (!e.dataTransfer?.types.includes('Files')) return

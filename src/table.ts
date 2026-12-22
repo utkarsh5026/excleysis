@@ -43,6 +43,8 @@ export interface View {
 
 export const emptyView: View = { picks: [], rowPicks: [], filters: [], sort: null, query: '', onlyPicks: false }
 
+export const plural = (n: number, word: string) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`
+
 export function textAt(column: Column, row: number): string {
   const v = column.values[row]
   if (v === null) return ''
