@@ -3,7 +3,10 @@ import { applyOp, guessOrder, type Cleaned, type CleanStep, type Op } from './cl
 import { Icon } from './Icon'
 import { plural, type Table } from './table'
 
+export type Mode = 'clean' | 'calculate'
+
 interface Props {
+  mode: Mode
   table: Table
   /** Columns to clean, or null for all of them. */
   picked: number[] | null
@@ -11,12 +14,15 @@ interface Props {
   last: string | null
   onApply: (cleaned: Cleaned, step: CleanStep) => void
   onUndo: () => void
+  onLookUp: () => void
   onClose: () => void
 }
 
 type Kind = Op['kind']
 
-const GROUPS: { title: string; ops: { kind: Kind; name: string; about: string }[] }[] = [
+type Groups = { title: string; ops: { kind: Kind; name: string; about: string }[] }[]
+
+const CLEAN: Groups = [
   {
     title: 'Text',
     ops: [
@@ -58,7 +64,24 @@ const GROUPS: { title: string; ops: { kind: Kind; name: string; about: string }[
     ],
   },
 ]
-const INFO = GROUPS.flatMap((g) => g.ops)
+const CALCULATE: Groups = [
+  {
+    title: 'Numbers',
+    ops: [
+      { kind: 'calc', name: 'Add, subtract, multiply, divide', about: 'Uses the highlighted columns from left to right, or one column and a number you type. Subtracting two dates gives the days between them.' },
+      { kind: 'along', name: 'Running total, share, rank', about: 'Compares each number with the whole column. Running totals follow the file’s own row order.' },
+    ],
+  },
+  {
+    title: 'Text and dates',
+    ops: [
+      { kind: 'part', name: 'Take part of the text', about: 'Such as the first 3 characters of a code, or what comes after the @ in an email address.' },
+      { kind: 'datePart', name: 'Take part of a date', about: 'Needs a real date column. If the dates are still text, use Clean, then “Turn into dates”.' },
+    ],
+  },
+  { title: 'Rules', ops: [{ kind: 'when', name: 'If this, then that', about: 'Writes one label where the rule holds and another where it does not. Capitals do not matter. Write dates as year-month-day, such as 2026-03-31.' }] },
+]
+const INFO = [...CLEAN, ...CALCULATE].flatMap((g) => g.ops)
 
 const SPLITS = [
   [',', 'Comma'],
@@ -85,13 +108,21 @@ const FIRST: { [K in Kind]: Extract<Op, { kind: K }> } = {
   join: { kind: 'join', by: ' ' },
   dropBlank: { kind: 'dropBlank' },
   dedupe: { kind: 'dedupe' },
+  calc: { kind: 'calc', sign: '+', by: null, flip: false },
+  part: { kind: 'part', take: 'first', count: 3, mark: '@' },
+  datePart: { kind: 'datePart', part: 'month' },
+  along: { kind: 'along', as: 'running' },
+  when: { kind: 'when', test: 'more', value: '', yes: 'Yes', no: 'No' },
 }
+
+/** One column needs a number to work with; several work with each other. */
+const firstCalc = (picked: number[] | null): Op => (picked?.length === 1 ? { ...FIRST.calc, sign: '*', by: 1 } : FIRST.calc)
 
 const outcome = (c: Cleaned) => `${c.unit === 'cell' ? 'Changed' : c.unit === 'row' ? 'Removed' : 'Added'} ${plural(c.changed, c.unit)}`
 
-export function CleanPanel({ table, picked, last, onApply, onUndo, onClose }: Props) {
+export function CleanPanel({ mode, table, picked, last, onApply, onUndo, onLookUp, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const [op, setOp] = useState<Op>(FIRST.trim)
+  const [op, setOp] = useState<Op>(() => (mode === 'clean' ? FIRST.trim : firstCalc(picked)))
   const [other, setOther] = useState(false)
   const [status, setStatus] = useState('')
   // Undoing a split can take away the very column this panel was opened on.
@@ -101,14 +132,14 @@ export function CleanPanel({ table, picked, last, onApply, onUndo, onClose }: Pr
 
   // Typing stays instant on big sheets; the preview catches up.
   const settled = useDeferredValue(op)
-  const need = op.kind === 'split' && cols.length !== 1 ? 'Splitting works on one column. Highlight just one, or use the arrow beside its name.' : op.kind === 'join' && cols.length < 2 ? 'Highlight at least two columns to combine them.' : ''
-  const preview = useMemo(() => (settled.kind === 'split' && cols.length !== 1 ? null : applyOp(table, cols, settled)), [table, cols, settled])
+  const need = mode === 'calculate' && !picked ? 'Close this and highlight the columns to calculate with first.' : op.kind === 'split' && cols.length !== 1 ? 'Splitting works on one column. Highlight just one, or use the arrow beside its name.' : op.kind === 'join' && cols.length < 2 ? 'Highlight at least two columns to combine them.' : ''
+  const preview = useMemo(() => ((settled.kind === 'split' && cols.length !== 1) || (mode === 'calculate' && !picked) ? null : applyOp(table, cols, settled)), [mode, picked, table, cols, settled])
   const ready = !need && preview !== null && preview.changed > 0
 
   const names = cols.map((i) => table.columns[i].name)
   const about = INFO.find((o) => o.kind === op.kind)!
   const choose = (kind: Kind) => {
-    setOp(kind === 'date' ? { kind, order: guessOrder(table, cols, navigator.language) } : FIRST[kind])
+    setOp(kind === 'date' ? { kind, order: guessOrder(table, cols, navigator.language) } : kind === 'calc' ? firstCalc(picked) : FIRST[kind])
     setOther(false)
     setStatus('')
   }
@@ -126,15 +157,15 @@ export function CleanPanel({ table, picked, last, onApply, onUndo, onClose }: Pr
   return (
     <dialog ref={dialog} className="convert" aria-labelledby="clean-title" onClose={onClose}>
       <header>
-        <h2 id="clean-title">Clean</h2>
+        <h2 id="clean-title">{mode === 'clean' ? 'Clean' : 'Calculate'}</h2>
         <span className="recipe-on">{picked ? names.join(', ') : 'All columns'}, every row</span>
         <button className="icon" aria-label="Close" onClick={() => dialog.current!.close()}>
           <Icon name="close" />
         </button>
       </header>
       <div className="convert-body">
-        <nav className="fields recipe-list clean-list" aria-label="Ways to clean">
-          {GROUPS.map((g) => (
+        <nav className="fields recipe-list clean-list" aria-label="Operations">
+          {(mode === 'clean' ? CLEAN : CALCULATE).map((g) => (
             <div key={g.title} role="group" aria-label={g.title}>
               <h3>{g.title}</h3>
               {g.ops.map((o) => (
@@ -144,8 +175,14 @@ export function CleanPanel({ table, picked, last, onApply, onUndo, onClose }: Pr
               ))}
             </div>
           ))}
+          {mode === 'calculate' && (
+            <div role="group" aria-label="Other sheets">
+              <h3>Other sheets</h3>
+              <button onClick={onLookUp}>Look up from another sheet</button>
+            </div>
+          )}
         </nav>
-        <section className="output" aria-label="Cleaning">
+        <section className="output" aria-label="Operation">
           <p className="clean-about">{about.about}</p>
           <div className="options">
             {op.kind === 'case' && (
@@ -238,6 +275,106 @@ export function CleanPanel({ table, picked, last, onApply, onUndo, onClose }: Pr
                 {op.kind === 'join' ? 'Put between' : 'Separator'}
                 <input value={op.by} onChange={(e) => edit({ ...op, by: e.target.value })} />
               </label>
+            )}
+            {op.kind === 'calc' && (
+              <>
+                <label>
+                  Calculation
+                  <select value={op.sign} onChange={(e) => edit({ ...op, sign: e.target.value as typeof op.sign })}>
+                    <option value="+">Add</option>
+                    <option value="-">Subtract</option>
+                    <option value="*">Multiply</option>
+                    <option value="/">Divide</option>
+                    {op.by === null && <option value="average">Average</option>}
+                  </select>
+                </label>
+                {op.by !== null && (
+                  <label>
+                    Number
+                    <input type="number" step="any" defaultValue={op.by} onChange={(e) => Number.isFinite(e.target.valueAsNumber) && edit({ ...op, by: e.target.valueAsNumber })} />
+                  </label>
+                )}
+                {(op.sign === '-' || op.sign === '/') && (
+                  <label className="check">
+                    <input type="checkbox" checked={op.flip} onChange={(e) => edit({ ...op, flip: e.target.checked })} />
+                    Other way round
+                  </label>
+                )}
+              </>
+            )}
+            {op.kind === 'along' && (
+              <label>
+                Work out
+                <select value={op.as} onChange={(e) => edit({ ...op, as: e.target.value as typeof op.as })}>
+                  <option value="running">Running total</option>
+                  <option value="share">Share of the total (%)</option>
+                  <option value="rank">Rank, largest first</option>
+                </select>
+              </label>
+            )}
+            {op.kind === 'part' && (
+              <>
+                <label>
+                  Take
+                  <select value={op.take} onChange={(e) => edit({ ...op, take: e.target.value as typeof op.take })}>
+                    <option value="first">The first characters</option>
+                    <option value="last">The last characters</option>
+                    <option value="before">What comes before</option>
+                    <option value="after">What comes after</option>
+                  </select>
+                </label>
+                {op.take === 'first' || op.take === 'last' ? (
+                  <label>
+                    How many
+                    <input type="number" min={1} value={op.count} onChange={(e) => edit({ ...op, count: Math.max(1, Math.floor(Number(e.target.value)) || 1) })} />
+                  </label>
+                ) : (
+                  <label>
+                    This text
+                    <input value={op.mark} onChange={(e) => edit({ ...op, mark: e.target.value })} />
+                  </label>
+                )}
+              </>
+            )}
+            {op.kind === 'datePart' && (
+              <label>
+                Take
+                <select value={op.part} onChange={(e) => edit({ ...op, part: e.target.value as typeof op.part })}>
+                  <option value="year">Year (2026)</option>
+                  <option value="quarter">Quarter (2026 Q1)</option>
+                  <option value="month">Month (2026-03)</option>
+                  <option value="day">Day of the month (14)</option>
+                  <option value="weekday">Weekday (Saturday)</option>
+                </select>
+              </label>
+            )}
+            {op.kind === 'when' && (
+              <>
+                <label>
+                  If the cell
+                  <select value={op.test} onChange={(e) => edit({ ...op, test: e.target.value as typeof op.test })}>
+                    <option value="more">is more than</option>
+                    <option value="less">is less than</option>
+                    <option value="is">is exactly</option>
+                    <option value="contains">contains</option>
+                    <option value="blank">is blank</option>
+                  </select>
+                </label>
+                {op.test !== 'blank' && (
+                  <label>
+                    This
+                    <input value={op.value} onChange={(e) => edit({ ...op, value: e.target.value })} />
+                  </label>
+                )}
+                <label>
+                  Write
+                  <input value={op.yes} onChange={(e) => edit({ ...op, yes: e.target.value })} />
+                </label>
+                <label>
+                  Otherwise
+                  <input value={op.no} onChange={(e) => edit({ ...op, no: e.target.value })} />
+                </label>
+              </>
             )}
           </div>
           <div className="examples" role="region" tabIndex={0} aria-label="Preview">
