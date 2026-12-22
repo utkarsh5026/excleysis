@@ -70,7 +70,7 @@ export function uniqueNames(names: string[]): string[] {
 
 type Plain = string | number | boolean | null
 
-function isoDate(serial: number, date1904: boolean): string {
+export function isoDate(serial: number, date1904: boolean): string {
   const seconds = Math.round((serial % 1) * 86400)
   const time = new Date(seconds * 1000).toISOString().slice(11, 19)
   if (serial < 1 && !date1904) return time

@@ -51,7 +51,7 @@ export function textAt(column: Column, row: number): string {
   return column.text?.[row] ?? (typeof v === 'boolean' ? String(v).toUpperCase() : String(v))
 }
 
-const isPercent = (c: Column) => c.format?.includes('%') ?? false
+export const isPercent = (c: Column) => c.format?.includes('%') ?? false
 
 export function formatNumber(column: Column, n: number): string {
   if (isPercent(column)) return (n * 100).toLocaleString('en-US', { maximumFractionDigits: 1 }) + '%'
@@ -103,6 +103,27 @@ export function countValues(column: Column, rowCount: number): [string, number][
     counts.set(t, (counts.get(t) ?? 0) + 1)
   }
   return [...counts].sort((a, b) => b[1] - a[1] || compare(a[0], b[0]))
+}
+
+const isDateFormat = (format: string) => /[ymdhs]/i.test(format.replace(/"[^"]*"|\[[^\]]*\]|\\./g, ''))
+
+/** A column counts as numbers or dates when at least nine in ten of its filled cells are. */
+export function kindOf(values: Value[], format: string | null): Kind {
+  let filled = 0
+  let numbers = 0
+  for (const v of values) {
+    if (v !== null) filled++
+    if (typeof v === 'number') numbers++
+  }
+  if (!numbers || numbers < filled * 0.9) return 'text'
+  return format && isDateFormat(format) ? 'date' : 'number'
+}
+
+/** A width that fits the name and the first few hundred cells. */
+export function measure(column: Column): number {
+  let longest = column.name.length + 4
+  for (let r = 0; r < Math.min(column.values.length, 300); r++) longest = Math.max(longest, textAt(column, r).length)
+  return Math.min(320, Math.max(84, Math.round(longest * 7.8 + 32)))
 }
 
 const BARS = 6
