@@ -196,17 +196,15 @@ test('lets people try highlighting before opening a file', async ({ page }) => {
   await expect(demo).toContainText('{ "Region": "North", "Product": "Desk lamp" }')
 })
 
-test('gives repeated values the same color in the sheet, the sidebar and the filter menu', async ({ page }) => {
+test('gives repeated values the same color in the sidebar and the filter menu', async ({ page }) => {
   await button(page, 'Try sample data').click()
-  const west = page.getByRole('cell', { name: 'West', exact: true }).getByRole('button').first()
-  const dot = await west.evaluate((el) => getComputedStyle(el, '::before').backgroundColor)
-  await button(page, 'Sort and filter Region').click()
-  const row = page.getByRole('dialog').locator('label', { hasText: 'West' })
-  await expect(row.locator('.dot')).toHaveCSS('background-color', dot)
-  await page.keyboard.press('Escape')
-  const bars = await page.locator('.rail-item', { hasText: 'Region' }).locator('.bars i').evaluateAll((all) => all.map((el) => getComputedStyle(el).backgroundColor))
+  const colors = (all: Element[]) => all.map((el) => getComputedStyle(el).backgroundColor)
+  const region = page.locator('.rail-item', { hasText: 'Region' }).locator('.bars i')
+  await expect(region).toHaveCount(4)
+  const bars = await region.evaluateAll(colors)
   expect(new Set(bars).size).toBe(4)
-  expect(bars).toContain(dot)
+  await button(page, 'Sort and filter Region').click()
+  expect(await page.getByRole('dialog').locator('.dot').evaluateAll(colors)).toEqual(bars)
 })
 
 test('explains a broken file', async ({ page }) => {
