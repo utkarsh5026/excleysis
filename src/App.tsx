@@ -15,6 +15,8 @@ import { LookupPanel, type Source } from './LookupPanel'
 import { arrange, moveColumn } from './order'
 import { RecipePanel } from './RecipePanel'
 import { sampleCsv } from './sample'
+import { savedSettings, saveSettings, type Settings } from './settings'
+import { SettingsPanel } from './SettingsPanel'
 import { SummaryPanel } from './SummaryPanel'
 import { ThemeButton } from './ThemeButton'
 import { describeNumbers, emptyView, extract, plural, serialToIso, toTsv, visibleRows, type Filter, type Table, type View } from './table'
@@ -66,6 +68,7 @@ export function App() {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [dragging, setDragging] = useState(false)
+  const [settings, setSettings] = useState(savedSettings)
   const fileInput = useRef<HTMLInputElement>(null)
   // Only the newest open request may change the screen.
   const request = useRef(0)
@@ -233,7 +236,10 @@ export function App() {
         </p>
       )}
       {tab.table ? (
-        <Sheet key={tab.id} fileName={fileName} tab={{ ...tab, table: tab.table }} sheets={tabs.filter((t) => t.id !== tab.id).map((t) => ({ id: String(t.id), name: t.name, table: t.table, read: () => call('read', t.sheet!) }))} busy={busy} onChange={(patch) => patchTab(tab.id, patch)} onHeader={(n) => load(tab, n)} onPullOut={pullOut} />
+        <Sheet key={tab.id} fileName={fileName} tab={{ ...tab, table: tab.table }} sheets={tabs.filter((t) => t.id !== tab.id).map((t) => ({ id: String(t.id), name: t.name, table: t.table, read: () => call('read', t.sheet!) }))} busy={busy} settings={settings} onSettings={(next) => {
+          setSettings(next)
+          saveSettings(next)
+        }} onChange={(patch) => patchTab(tab.id, patch)} onHeader={(n) => load(tab, n)} onPullOut={pullOut} />
       ) : (
         <p className="loading" role="status">
           {busy}
@@ -257,15 +263,17 @@ interface SheetProps {
   /** The other tabs, for looking values up. */
   sheets: Source[]
   busy: string
+  settings: Settings
+  onSettings: (settings: Settings) => void
   onChange: (patch: Partial<Tab>) => void
   onHeader: (row: number) => void
   onPullOut: (table: Table, name: string) => void
 }
 
-function Sheet({ fileName, tab, sheets, busy, onChange, onHeader, onPullOut }: SheetProps) {
+function Sheet({ fileName, tab, sheets, busy, settings, onSettings, onChange, onHeader, onPullOut }: SheetProps) {
   const { table, view, flipped = false, widths = NO_WIDTHS, order = NO_ORDER } = tab
   const Layout = flipped ? FlippedGrid : Grid
-  const [dense, setDense] = useState(false)
+  const [adjusting, setAdjusting] = useState<DOMRect | null>(null)
   const [rail, setRail] = useState(() => window.innerWidth > 760)
   const [menu, setMenu] = useState<{ col: number; anchor: DOMRect } | null>(null)
   const [reading, setReading] = useState<OpenCell | null>(null)
@@ -390,15 +398,23 @@ function Sheet({ fileName, tab, sheets, busy, onChange, onHeader, onPullOut }: S
           <button className="plain" aria-pressed={flipped} data-tip="Show column names down the side and each row as a column. Easier to read when a sheet is very wide." onClick={() => onChange({ flipped: !flipped })}>
             Flip
           </button>
-          <button className="plain" aria-pressed={dense} onClick={() => setDense(!dense)}>
-            Tight rows
+          <button
+            className="plain"
+            aria-haspopup="dialog"
+            aria-expanded={!!adjusting}
+            data-tip="Row spacing, column width, text size, gridlines, frozen columns and more"
+            // Otherwise this press closes the open panel, and the click right after it opens it again.
+            onPointerDown={(e) => adjusting && e.stopPropagation()}
+            onClick={(e) => setAdjusting(adjusting ? null : e.currentTarget.getBoundingClientRect())}
+          >
+            Settings
           </button>
         </div>
         {!table.columns.length || !table.rowCount ? (
           <p className="loading">This sheet has no rows.</p>
         ) : (
           <>
-            <Layout table={table} rows={rows} cols={cols} view={view} rowHeight={dense ? 27 : 37} widths={widths} reveal={reveal} onPickColumn={pickColumn} onPickRow={pickRow} onMenu={(col, anchor) => setMenu({ col, anchor })} onKeep={keep} onOpen={setReading} onResize={(c, width) => onChange({ widths: { ...widths, [table.columns[c].name]: width } })} onMove={move} />
+            <Layout table={table} rows={rows} cols={cols} view={view} settings={settings} widths={widths} reveal={reveal} onPickColumn={pickColumn} onPickRow={pickRow} onMenu={(col, anchor) => setMenu({ col, anchor })} onKeep={keep} onOpen={setReading} onResize={(c, width) => onChange({ widths: { ...widths, [table.columns[c].name]: width } })} onMove={move} />
             {!rows.length && (
               <p className="none">
                 Nothing matches.{' '}
@@ -444,6 +460,7 @@ function Sheet({ fileName, tab, sheets, busy, onChange, onHeader, onPullOut }: S
           </button>
         </section>
       </main>
+      {adjusting && <SettingsPanel settings={settings} anchor={adjusting} flipped={flipped} onChange={onSettings} onClose={() => setAdjusting(null)} />}
       {reading && <CellReader table={table} cell={reading} onKeep={keep} onClose={() => setReading(null)} />}
       {menu && (
         <ColumnMenu

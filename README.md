@@ -16,6 +16,7 @@ Open a spreadsheet, highlight the columns and rows you need, and take them out i
 - **Reorder columns** by dragging their names, or with **Move left** and **Move right** in the menu beside a name (the way to do it on a touch screen). Copy, Convert and Pull out follow the order you see. **Reset order** puts them back.
 - **Filter** by clicking any text value that fits its cell, or use the arrow beside a column name to sort and filter.
 - **Flip** a very wide sheet to read it top to bottom: column names run down the left and each row becomes a column. Only the view changes, so picking, filtering and exporting work as before.
+- **Settings** change how the sheet looks: row spacing, column width, text size, wrapped text, gridlines, frozen first columns, shaded rows and red negative numbers. They are remembered in your browser and never change your data or exports.
 - **Clean** columns: trim and tidy spaces, change case, find and replace, turn text into numbers or dates, round, fill or empty blanks, split or combine columns, and remove duplicate or incomplete rows. It works on the highlighted columns (or all of them), shows before and after first, and can be undone. Your file is never changed.
 - **Calculate** new columns: add, subtract, multiply or divide columns, days between dates, running totals, shares and ranks, part of a text or date, and if/then labels.
 - **Look up** values in another sheet or another file, like VLOOKUP. It suggests which columns to match, ignores capitals and stray spaces, and says which values were not found.
@@ -68,6 +69,7 @@ Dependabot proposes updates every Monday. It may not cover SheetJS (`xlsx`), whi
 | `src/widths.ts`, `src/ColumnEdge.tsx` | Work out column widths, and the edge that changes them |
 | `src/order.ts`, `src/columnMove.ts` | Work out the column order, and dragging a column to change it |
 | `src/Grid.tsx`, `src/FlippedGrid.tsx` | Draw the sheet, upright or flipped |
+| `src/settings.ts`, `src/SettingsPanel.tsx` | The display settings, the sizes they add up to, and the panel that changes them |
 | `src/Tip.tsx`, `src/CellReader.tsx` | The hover card used across the page, and the box that opens a long cell to read |
 | `src/news.ts`, `src/WhatsNew.tsx` | The list of new features and the panel that shows it. Add an entry with every change people would notice |
 | `src/scroll.ts` | Works out which cells are on screen, so only those are drawn |

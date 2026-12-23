@@ -637,3 +637,83 @@ for (const theme of ['light', 'dark'] as const) {
     expect(await page.evaluate(lowContrast, ['.lookup-setup label', '.lookup-setup legend', '.lookup-take', '.examples p', '.output footer span'])).toEqual([])
   })
 }
+
+const setting = (page: Page, group: string, name: string) => page.getByRole('dialog', { name: 'Settings' }).getByRole('group', { name: group }).getByRole('button', { name, exact: true })
+
+test('changes how the sheet looks and remembers it', async ({ page }) => {
+  const note = 'A note that needs more than one line to be read in full. '.repeat(4).trim()
+  const names = Array.from({ length: 30 }, (_, i) => `Field ${i + 1}`)
+  const lines = [['Id', 'Change', 'Note', ...names], ...Array.from({ length: 200 }, (_, r) => [`id${r + 1}`, r ? r : -5, note, ...names.map((_n, c) => `r${r + 1}c${c + 1}`)])]
+  const file = Buffer.from(lines.map((l) => l.join(',')).join('\n'))
+  const cell = (name: string) => page.getByRole('cell', { name, exact: true })
+  await upload(page, 'wide.csv', file)
+  const before = (await cell('id1').boundingBox())!
+
+  await button(page, 'Settings').click()
+  await setting(page, 'Row spacing', 'Extra').click()
+  expect((await cell('id1').boundingBox())!.height).toBeGreaterThan(before.height + 20)
+  await setting(page, 'Freeze first columns', '1').click()
+  await setting(page, 'Lines of text in a cell', '3').click()
+  await setting(page, 'Gridlines', 'All').click()
+  await page.getByLabel('Show negative numbers in red').check()
+  await page.getByLabel('Shade every other row').check()
+  const wrapped = cell(note).first().getByRole('button')
+  expect((await wrapped.boundingBox())!.height).toBeGreaterThan(50)
+  expect(await cell('-5').evaluate((el) => getComputedStyle(el).color)).not.toBe(await cell('1').evaluate((el) => getComputedStyle(el).color))
+
+  // Pressing the button again closes the panel rather than opening it twice.
+  await button(page, 'Settings').click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+
+  // A note that is still cut off after wrapping opens to read instead of filtering.
+  await wrapped.click()
+  await expect(page.getByRole('dialog', { name: 'Note, row 1' })).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  // The settings outlive the page, and the frozen column stays while the rest scrolls to its end.
+  await page.reload()
+  await upload(page, 'wide.csv', file)
+  const sheet = page.getByRole('table', { name: 'Sheet' })
+  const start = (await cell('id1').boundingBox())!
+  await sheet.evaluate((el) => (el.scrollLeft = el.scrollWidth))
+  await expect(cell('r1c30')).toBeInViewport({ ratio: 1 })
+  expect((await cell('id1').boundingBox())!.x).toBe(start.x)
+
+  // The same rows stay on screen when their height changes.
+  await sheet.evaluate((el) => (el.scrollTop = el.scrollHeight / 2))
+  await expect(cell('id101')).toBeInViewport()
+  await button(page, 'Settings').click()
+  await button(page, 'Reset settings').click()
+  // Reset also lets go of the frozen column.
+  await expect(cell('id101')).toBeHidden()
+  await expect(cell('r101c30')).toBeInViewport()
+})
+
+test('moves a column in among the frozen ones while scrolled', async ({ page }) => {
+  const names = Array.from({ length: 30 }, (_, i) => `F${i + 1}`)
+  await upload(page, 'order.csv', Buffer.from([names, names.map((n) => `${n} value`)].map((l) => l.join(',')).join('\n')))
+  await button(page, 'Settings').click()
+  await setting(page, 'Freeze first columns', '2').click()
+  await page.keyboard.press('Escape')
+  await page.locator('.grid').evaluate((el) => (el.scrollLeft = el.scrollWidth))
+  const name = (n: string) => page.locator('.head-name').getByText(n, { exact: true })
+  const [from, to] = [(await name('F30').boundingBox())!, (await name('F2').boundingBox())!]
+  await page.mouse.move(from.x + 20, from.y + 20)
+  await page.mouse.down()
+  await page.mouse.move(to.x + 5, to.y + 20, { steps: 3 })
+  await expect.poll(async () => Math.abs((await page.locator('.drop-line').boundingBox())!.x - to.x)).toBeLessThan(3)
+  await page.mouse.up()
+  expect((await page.locator('.rail-name').allTextContents()).slice(0, 3)).toEqual(['F1', 'F30', 'F2'])
+})
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`keeps the settings readable, and on a phone, in the ${theme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme })
+    await page.setViewportSize({ width: 390, height: 640 })
+    await button(page, 'Try sample data').click()
+    await button(page, 'Settings').click()
+    await expect(page.getByRole('dialog', { name: 'Settings' })).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(lowContrast, ['.settings legend', '.settings small', '.settings label', '.settings .segments button', '.settings .segments [aria-pressed="true"]', '.settings .outline'])).toEqual([])
+    await button(page, 'Reset settings').click()
+  })
+}
