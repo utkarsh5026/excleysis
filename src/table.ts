@@ -4,6 +4,14 @@ export type Kind = 'text' | 'number' | 'date'
 export interface Summary {
   about: string
   bars: number[]
+  /** The values of a column that repeats a few short ones, most common first. Each has its own color in the sidebar and the filter menu. */
+  tags?: string[]
+}
+
+/** The color of a repeated value, or undefined where the column has no colors. */
+export function tagColor(column: Column, text: string): string | undefined {
+  const i = column.summary.tags?.indexOf(text) ?? -1
+  return i < 0 ? undefined : `var(--c${i})`
 }
 
 /** Data is stored by column, so working on one column never touches the others. */
@@ -135,7 +143,9 @@ export function summarise(column: Omit<Column, 'summary' | 'width'>): Summary {
     const filled = counts.reduce((n, [, k]) => n + k, 0)
     if (!filled) return { about: 'Empty', bars: [] }
     if (counts.length === filled && filled > 1) return { about: 'All different', bars: [] }
+    const tagged = counts.length > 1 && counts.length <= 8 && counts.every(([t]) => t.length <= 24 && !t.includes('\n'))
     return {
+      ...(tagged && { tags: counts.map(([t]) => t) }),
       about: counts.length === 1 ? '1 value' : `${counts.length.toLocaleString('en-US')} values`,
       bars: counts.length <= 8 ? counts.map(([, k]) => k) : [],
     }

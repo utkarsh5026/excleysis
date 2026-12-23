@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { usePopup } from './popup'
-import { countValues, isoToSerial, serialToIso, type Filter, type Table, type View } from './table'
+import { countValues, isoToSerial, serialToIso, tagColor, type Filter, type Table, type View } from './table'
 
 interface Props {
   table: Table
@@ -71,6 +71,7 @@ export function ColumnMenu({ table, col, anchor, view, onChange, onClean, onCalc
             {matches.slice(0, LIMIT).map(([t, n]) => (
               <label key={t}>
                 <input type="checkbox" checked={chosen.includes(t)} onChange={() => toggle(t)} />
+                {tagColor(column, t) && <i className="dot" style={{ background: tagColor(column, t) }} />}
                 <span data-full="">{t || '(blank)'}</span>
                 <small>{n.toLocaleString('en-US')}</small>
               </label>

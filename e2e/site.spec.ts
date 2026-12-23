@@ -188,6 +188,25 @@ for (const theme of ['light', 'dark'] as const) {
   })
 }
 
+test('lets people try highlighting before opening a file', async ({ page }) => {
+  const demo = page.getByLabel('Try it: highlight a column')
+  await expect(demo).toContainText('{ "Region": "North", "Revenue": 345 }')
+  await button(page, 'Highlight Revenue').click()
+  await button(page, 'Highlight Product').click()
+  await expect(demo).toContainText('{ "Region": "North", "Product": "Desk lamp" }')
+})
+
+test('gives repeated values the same color in the sidebar and the filter menu', async ({ page }) => {
+  await button(page, 'Try sample data').click()
+  const colors = (all: Element[]) => all.map((el) => getComputedStyle(el).backgroundColor)
+  const region = page.locator('.rail-item', { hasText: 'Region' }).locator('.bars i')
+  await expect(region).toHaveCount(4)
+  const bars = await region.evaluateAll(colors)
+  expect(new Set(bars).size).toBe(4)
+  await button(page, 'Sort and filter Region').click()
+  expect(await page.getByRole('dialog').locator('.dot').evaluateAll(colors)).toEqual(bars)
+})
+
 test('explains a broken file', async ({ page }) => {
   await upload(page, 'broken.xlsx', Buffer.from('504b0304aaaa', 'hex'))
   await expect(page.getByRole('alert')).toContainText('Could not open broken.xlsx')

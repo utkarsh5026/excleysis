@@ -9,6 +9,7 @@ import { ColumnRail } from './ColumnRail'
 import { ConvertPanel } from './ConvertPanel'
 import { FlippedGrid } from './FlippedGrid'
 import { Grid } from './Grid'
+import { HeroDemo } from './HeroDemo'
 import { Icon } from './Icon'
 import { LookupPanel, type Source } from './LookupPanel'
 import { RecipePanel } from './RecipePanel'
@@ -162,26 +163,29 @@ export function App() {
         {picker}
         {overlay}
         <ThemeButton className="theme-corner" />
-        <h1>
-          Highlight what you need.
-          <br />
-          <mark>Leave the rest.</mark>
-        </h1>
-        <p>Open a spreadsheet, pick the columns and rows that matter, and take them out as JSON, CSV, SQL or Excel.</p>
-        <div className="welcome-actions">
-          <button className="solid big" disabled={!!busy} onClick={() => fileInput.current!.click()}>
-            {busy || 'Open a file'}
-          </button>
-          <button className="outline big" disabled={!!busy} onClick={() => open('Sample orders.csv', async () => new TextEncoder().encode(sampleCsv()).buffer as ArrayBuffer)}>
-            Try sample data
-          </button>
+        <div className="welcome-text">
+          <h1>
+            Highlight what you need.
+            <br />
+            <mark>Leave the rest.</mark>
+          </h1>
+          <p>Open a spreadsheet, pick the columns and rows that matter, and take them out as JSON, CSV, SQL or Excel.</p>
+          <div className="welcome-actions">
+            <button className="solid big" disabled={!!busy} onClick={() => fileInput.current!.click()}>
+              {busy || 'Open a file'}
+            </button>
+            <button className="outline big" disabled={!!busy} onClick={() => open('Sample orders.csv', async () => new TextEncoder().encode(sampleCsv()).buffer as ArrayBuffer)}>
+              Try sample data
+            </button>
+          </div>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          <p className="quiet">Or drop a file anywhere: Excel, CSV or OpenDocument. It is read inside your browser and never uploaded.</p>
         </div>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <p className="quiet">Or drop a file anywhere: Excel, CSV or OpenDocument. It is read inside your browser and never uploaded.</p>
+        <HeroDemo />
       </main>
     )
   }
