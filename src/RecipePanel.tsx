@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FORMATS } from './convert'
+import { Code } from './Code'
 import { Icon } from './Icon'
 import { copyTable, downloadTable } from './output'
 import { previewText, runRecipe, type Run, type Swaps } from './recipe'
@@ -127,7 +128,7 @@ export function RecipePanel({ table, fileName, sheetName, onShow, onClose }: Pro
               </div>
             )}
             <pre tabIndex={0} aria-label="Preview">
-              {preview || (run.problems.length ? 'Settle the columns above to see the result.' : run.cols.length ? 'No rows are left. Untick a step to see where they went.' : 'No columns are left.')}
+              {preview && recipe ? <Code text={preview} format={recipe.format} /> : (run.problems.length ? 'Settle the columns above to see the result.' : run.cols.length ? 'No rows are left. Untick a step to see where they went.' : 'No columns are left.')}
             </pre>
             <footer>
               <span role="status">{status || (run.output ? `${plural(run.output.rowCount, 'row')}, ${plural(run.output.columns.length, 'column')}` : '')}</span>

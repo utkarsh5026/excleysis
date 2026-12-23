@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Code } from './Code'
 
 const NAMES = ['Order', 'Region', 'Product', 'Revenue']
 const ROWS: (string | number)[][] = [
@@ -25,7 +26,7 @@ export function HeroDemo() {
           </button>
         ))}
       </div>
-      <pre>{picks.length ? ROWS.slice(0, 3).map(line).join('\n') : 'Press a column to highlight it.'}</pre>
+      <pre>{picks.length ? <Code text={ROWS.slice(0, 3).map(line).join('\n')} format="json" /> : 'Press a column to highlight it.'}</pre>
     </section>
   )
 }

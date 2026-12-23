@@ -40,6 +40,11 @@
   --error-bg: #fdecea;
   --code-bg: #f0f3ef;
   --code-ink: #30403a;
+  --code-name: #1d5aa8;
+  --code-string: #0c6b47;
+  --code-number: #9c4600;
+  --code-literal: #8233ab;
+  --code-tag: #a8265f;
   --shadow: #30403a29;
   --scrim: #30403a61;
 }
@@ -73,6 +78,11 @@
     --error-bg: #3a1b18;
     --code-bg: #151b18;
     --code-ink: #e4ece7;
+    --code-name: #8cbcff;
+    --code-string: #b5e08a;
+    --code-number: #ffb77a;
+    --code-literal: #d3a6ff;
+    --code-tag: #ff9dbb;
     --shadow: #000000a6;
     --scrim: #000000a6;
   }
@@ -106,6 +116,11 @@
   --error-bg: #3a1b18;
   --code-bg: #151b18;
   --code-ink: #e4ece7;
+  --code-name: #8cbcff;
+  --code-string: #b5e08a;
+  --code-number: #ffb77a;
+  --code-literal: #d3a6ff;
+  --code-tag: #ff9dbb;
   --shadow: #000000a6;
   --scrim: #000000a6;
 }
@@ -175,7 +190,24 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 .demo-sheet .picked, .demo-sheet .picked:hover { background: var(--mark-soft); color: var(--ink); }
 .demo-sheet .picked strong { background: var(--mark); color: var(--mark-ink); animation: draw 0.28s ease-out; }
 .demo pre { min-height: 104px; margin: 0; padding: 16px 14px; overflow-x: auto; background: var(--code-bg); color: var(--code-ink); font: 13px/1.8 ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace; }
-.theme-corner { position: fixed; top: 12px; right: 12px; }
+.welcome-corner { position: fixed; z-index: 1; top: 12px; right: 12px; display: flex; align-items: center; gap: 4px; font-size: 14px; }
+.news-button { position: relative; }
+.news-button.plain { display: flex; align-items: center; gap: 8px; }
+.news-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--fill); }
+.icon .news-dot { position: absolute; top: 6px; right: 6px; }
+.convert.news { width: min(560px, calc(100vw - 32px)); height: auto; max-height: min(720px, calc(100dvh - 32px)); font-size: 15px; }
+.news h2 { flex: 1; }
+.news-body { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 24px 24px; }
+.news-body:focus-visible { outline-offset: -3px; }
+.news time { color: var(--soft); font-size: 13px; }
+.news section + section { margin-top: 28px; }
+.news ul { list-style: none; }
+.news li { padding: 14px 0; }
+.news li + li { border-top: 1px solid var(--line); }
+.news h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; font-size: 16px; }
+.news-tag { padding: 1px 8px; border-radius: 6px; background: var(--mark); color: var(--mark-ink); font-size: 12px; }
+.news p { max-width: 58ch; text-wrap: pretty; }
+.news pre { margin: 10px 0 0; padding: 12px 14px; border-radius: 8px; background: var(--code-bg); color: var(--code-ink); font: 13px/1.55 ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace; white-space: pre-wrap; }
 
 .app { height: 100%; display: flex; flex-direction: column; }
 .top { display: flex; align-items: center; gap: 16px; padding: 8px 16px; background: var(--chrome); border-bottom: 1px solid var(--line); }
@@ -328,6 +360,11 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 .options .check { display: flex; align-items: center; gap: 8px; align-self: end; height: 36px; }
 .output pre { flex: 1; min-height: 0; margin: 0; padding: 14px 18px; overflow: auto; background: var(--code-bg); color: var(--code-ink); font: 13px/1.55 ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace; }
 .output pre:focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; }
+.code-name { color: var(--code-name); }
+.code-string { color: var(--code-string); }
+.code-number { color: var(--code-number); }
+.code-literal { color: var(--code-literal); }
+.code-tag { color: var(--code-tag); }
 .output footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 18px; }
 .output footer span { flex: 1 1 200px; color: var(--soft); }
 
@@ -385,6 +422,7 @@ h3 { margin: 0; }
 }
 @media (max-width: 760px) {
   .demo { font-size: 13px; }
+  .top { gap: 4px; }
   .demo-sheet strong, .demo-sheet span { padding: 8px 9px; }
   /* One row that scrolls sideways; stacked buttons would cover the sheet. */
   .bar { flex-wrap: nowrap; overflow-x: auto; }

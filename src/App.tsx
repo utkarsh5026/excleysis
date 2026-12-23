@@ -17,6 +17,7 @@ import { sampleCsv } from './sample'
 import { SummaryPanel } from './SummaryPanel'
 import { ThemeButton } from './ThemeButton'
 import { describeNumbers, emptyView, extract, plural, serialToIso, toTsv, visibleRows, type Filter, type Table, type View } from './table'
+import { WhatsNewButton } from './WhatsNew'
 
 /** A change made to a sheet. `step` is null when a recipe cannot repeat it. */
 interface Done {
@@ -162,7 +163,10 @@ export function App() {
       <main className="welcome">
         {picker}
         {overlay}
-        <ThemeButton className="theme-corner" />
+        <div className="welcome-corner">
+          <WhatsNewButton labelled />
+          <ThemeButton />
+        </div>
         <div className="welcome-text">
           <h1>
             Highlight what you need.
@@ -213,6 +217,7 @@ export function App() {
         <button className="outline" onClick={() => fileInput.current!.click()}>
           Open a file
         </button>
+        <WhatsNewButton />
         <ThemeButton />
       </header>
       {error && (
