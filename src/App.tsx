@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { ACCEPT, call } from './client'
 import { CellReader } from './CellReader'
 import type { OpenCell } from './CellText'
@@ -13,6 +13,7 @@ import { HeroDemo } from './HeroDemo'
 import { Icon } from './Icon'
 import { LookupPanel, type Source } from './LookupPanel'
 import { arrange, moveColumn } from './order'
+import { addBeside, companions, MAX_PANES, paneColumns, remove, showTab, type Shown } from './panes'
 import { RecipePanel } from './RecipePanel'
 import { sampleCsv } from './sample'
 import { savedSettings, saveSettings, type Settings } from './settings'
@@ -30,13 +31,29 @@ interface Done {
 }
 const asDone = (step: CleanStep): Done => ({ label: stepLabel(step), step })
 
+interface Book {
+  id: number
+  /** The file's name. */
+  name: string
+}
+
+/** A file on its way in. */
+interface Incoming {
+  name: string
+  read: () => Promise<ArrayBuffer>
+}
+
 interface Tab {
   id: number
+  /** The file it came from. */
+  book: number
   name: string
   /** The workbook sheet behind this tab, or null for a pull-out. */
   sheet: string | null
   /** Loaded the first time the tab is opened. */
   table: Table | null
+  /** What to say while the sheet is being read. */
+  busy?: string
   view: View
   /** Show column names down the side. Kept per tab, because only wide sheets need it. */
   flipped?: boolean
@@ -61,59 +78,77 @@ interface LaunchQueue {
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 let nextId = 1
 
+const watchSize = (changed: () => void) => {
+  addEventListener('resize', changed)
+  return () => removeEventListener('resize', changed)
+}
+
 export function App() {
-  const [fileName, setFileName] = useState('')
+  const [books, setBooks] = useState<Book[]>([])
   const [tabs, setTabs] = useState<Tab[]>([])
-  const [active, setActive] = useState(0)
-  const [busy, setBusy] = useState('')
+  const [shown, setShown] = useState<Shown>({ panes: [], active: 0 })
+  /** Names of the files still being opened. */
+  const [opening, setOpening] = useState<string[]>([])
   const [error, setError] = useState('')
   const [dragging, setDragging] = useState(false)
   const [settings, setSettings] = useState(savedSettings)
+  const width = useSyncExternalStore(watchSize, () => window.innerWidth)
   const fileInput = useRef<HTMLInputElement>(null)
-  // Only the newest open request may change the screen.
-  const request = useRef(0)
+  const sheetTabs = useRef<HTMLElement>(null)
 
   const patchTab = (id: number, patch: Partial<Tab>) => setTabs((all) => all.map((t) => (t.id === id ? { ...t, ...patch } : t)))
+  // Several files can fail together, and each one needs its reason.
+  const fail = (text: string) => setError((before) => (before ? `${before}. ${text}` : text))
 
   const load = async (tab: Tab, headerRow?: number) => {
-    const mine = ++request.current
-    setActive(tab.id)
-    setError('')
-    setBusy(`Reading ${tab.name}`)
+    patchTab(tab.id, { busy: `Reading ${tab.name}` })
     try {
-      const table = await call('read', tab.sheet!, headerRow)
-      if (mine === request.current) patchTab(tab.id, { table, view: emptyView, clean: [], past: [] })
+      const table = await call('read', tab.book, tab.sheet!, headerRow)
+      patchTab(tab.id, { table, view: emptyView, clean: [], past: [], busy: '' })
     } catch (e) {
-      if (mine === request.current) setError(`Could not read ${tab.name}: ${message(e)}`)
-    } finally {
-      if (mine === request.current) setBusy('')
+      patchTab(tab.id, { busy: '' })
+      fail(`Could not read ${tab.name}: ${message(e)}`)
     }
   }
-
-  const open = async (name: string, read: () => Promise<ArrayBuffer>) => {
-    const mine = ++request.current
+  /** Changes what is on screen, reading any sheet that has not been opened before. */
+  const display = (next: Shown) => {
     setError('')
-    setBusy(`Opening ${name}`)
-    try {
-      const sheets = await call('open', await read(), name)
-      if (mine !== request.current) return
-      const next = sheets.map((sheet): Tab => ({ id: nextId++, name: sheet, sheet, table: null, view: emptyView, clean: [], past: [] }))
-      setFileName(name)
-      setTabs(next)
-      await load(next[0])
-    } catch (e) {
-      if (mine !== request.current) return
-      setBusy('')
-      setError(`Could not open ${name}: ${message(e)}`)
+    setShown(next)
+    for (const t of tabs) if (next.panes.includes(t.id) && !t.table && !t.busy) void load(t)
+  }
+
+  /** Adds files to the ones already open. Several at once are shown side by side. */
+  const open = async (files: Incoming[]) => {
+    setError('')
+    setOpening((all) => [...all, ...files.map((f) => f.name)])
+    let opened = 0
+    for (const { name, read } of files) {
+      try {
+        const book: Book = { id: nextId++, name }
+        const sheets = await call('open', book.id, await read(), name)
+        const next = sheets.map((sheet): Tab => ({ id: nextId++, book: book.id, name: sheet, sheet, table: null, view: emptyView, clean: [], past: [] }))
+        const first = next[0]
+        setBooks((all) => [...all, book])
+        setTabs((all) => [...all, ...next])
+        if (opened < MAX_PANES) {
+          const place = opened
+          setShown((now) => (files.length === 1 ? showTab(now, first.id) : place ? addBeside(now, first.id) : { panes: [first.id], active: first.id }))
+          void load(first)
+        }
+        opened++
+      } catch (e) {
+        fail(`Could not open ${name}: ${message(e)}`)
+      }
+      setOpening((all) => all.toSpliced(all.indexOf(name), 1))
     }
   }
-  const openFile = (file: File | undefined) => file && open(file.name, () => file.arrayBuffer())
+  const openFiles = (files: Iterable<File>) => open(Array.from(files, (file) => ({ name: file.name, read: () => file.arrayBuffer() })))
 
-  const openHandle = (handle: FileSystemFileHandle | undefined) => handle && open(handle.name, async () => (await handle.getFile()).arrayBuffer())
+  const openHandles = (handles: readonly FileSystemFileHandle[]) => open(handles.map((h) => ({ name: h.name, read: async () => (await h.getFile()).arrayBuffer() })))
 
-  const latest = useRef({ openFile, openHandle })
+  const latest = useRef({ openFiles, openHandles })
   useEffect(() => {
-    latest.current = { openFile, openHandle }
+    latest.current = { openFiles, openHandles }
   })
   useEffect(() => {
     const over = (e: DragEvent) => {
@@ -126,7 +161,7 @@ export function App() {
       if (!e.dataTransfer?.types.includes('Files')) return
       e.preventDefault()
       setDragging(false)
-      latest.current.openFile(e.dataTransfer.files[0])
+      void latest.current.openFiles(e.dataTransfer.files)
     }
     addEventListener('dragover', over)
     addEventListener('dragleave', leave)
@@ -140,33 +175,57 @@ export function App() {
 
   useEffect(() => {
     const { launchQueue } = window as { launchQueue?: LaunchQueue }
-    launchQueue?.setConsumer(({ files }) => void latest.current.openHandle(files?.[0]))
+    launchQueue?.setConsumer(({ files }) => void latest.current.openHandles(files ?? []))
   }, [])
 
+  // With a few files open, the tab in use can be past the end of the row.
+  useEffect(() => {
+    sheetTabs.current?.querySelector('.tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [shown.active])
+
+  const { panes, active } = shown
   const tab = tabs.find((t) => t.id === active)
-  const pullOut = (table: Table, name: string) => {
-    const next: Tab = { id: nextId++, name, sheet: null, table, view: emptyView, clean: [], past: [] }
-    setTabs([...tabs, next])
-    setActive(next.id)
+  const split = panes.length > 1
+  const busy = opening.length ? `Opening ${opening[0]}` : ''
+  const bookName = (id: number) => books.find((b) => b.id === id)!.name
+
+  const pullOut = (from: Tab, table: Table, name: string) => {
+    const next: Tab = { id: nextId++, book: from.book, name, sheet: null, table, view: emptyView, clean: [], past: [] }
+    setTabs((all) => [...all, next])
+    setShown((now) => showTab(now, next.id))
   }
-  const closeTab = (id: number) => {
-    setTabs(tabs.filter((t) => t.id !== id))
-    if (id === active) setActive(tabs[0].id)
+  const closeTabs = (gone: Tab[]) => {
+    const left = tabs.filter((t) => !gone.includes(t))
+    const ids = gone.map((t) => t.id)
+    setTabs((all) => all.filter((t) => !ids.includes(t.id)))
+    display(remove(shown, ids, (left.find((t) => t.book === tab!.book) ?? left[0]).id))
   }
+  const closeBook = (id: number) => {
+    closeTabs(tabs.filter((t) => t.book === id))
+    setBooks((all) => all.filter((b) => b.id !== id))
+    void call('close', id)
+  }
+  /** The sheets a tab can look values up in, its own file's first. */
+  const sourcesFor = (own: Tab): Source[] =>
+    tabs
+      .filter((t) => t.id !== own.id)
+      .sort((a, b) => Number(b.book === own.book) - Number(a.book === own.book))
+      .map((t) => ({ id: String(t.id), name: t.book === own.book ? t.name : `${bookName(t.book)}, ${t.name}`, table: t.table, read: () => call('read', t.book, t.sheet!) }))
 
   const picker = (
     <input
       ref={fileInput}
       type="file"
+      multiple
       accept={ACCEPT}
       hidden
       onChange={(e) => {
-        openFile(e.target.files?.[0])
+        void openFiles(e.target.files ?? [])
         e.target.value = ''
       }}
     />
   )
-  const overlay = dragging && <div className="drop">Drop the file to open it</div>
+  const overlay = dragging && <div className="drop">Drop files to open them</div>
 
   if (!tab) {
     return (
@@ -186,9 +245,9 @@ export function App() {
           <p>Open a spreadsheet, pick the columns and rows that matter, and take them out as JSON, CSV, SQL or Excel.</p>
           <div className="welcome-actions">
             <button className="solid big" disabled={!!busy} onClick={() => fileInput.current!.click()}>
-              {busy || 'Open a file'}
+              {busy || 'Open files'}
             </button>
-            <button className="outline big" disabled={!!busy} onClick={() => open('Sample orders.csv', async () => new TextEncoder().encode(sampleCsv()).buffer as ArrayBuffer)}>
+            <button className="outline big" disabled={!!busy} onClick={() => open([{ name: 'Sample orders.csv', read: async () => new TextEncoder().encode(sampleCsv()).buffer as ArrayBuffer }])}>
               Try sample data
             </button>
           </div>
@@ -197,35 +256,68 @@ export function App() {
               {error}
             </p>
           )}
-          <p className="quiet">Or drop a file anywhere: Excel, CSV or OpenDocument. It is read inside your browser and never uploaded.</p>
+          <p className="quiet">Or drop files anywhere: Excel, CSV or OpenDocument. Open several to see them side by side. They are read inside your browser and never uploaded.</p>
         </div>
         <HeroDemo />
       </main>
     )
   }
 
+  const columns = paneColumns(panes.length, width)
+  const compact = width / columns <= 760
+
   return (
     <div className="app">
       {picker}
       {overlay}
       <header className="top">
-        <h1 data-full="">{fileName}</h1>
-        <nav aria-label="Sheets">
-          {tabs.map((t) => (
-            <span key={t.id} className={`tab ${t.id === active ? 'on' : ''}`}>
-              <button aria-current={t.id === active ? 'page' : undefined} onClick={() => (t.table ? setActive(t.id) : load(t))}>
-                {t.name}
-              </button>
-              {t.sheet === null && (
-                <button className="tab-close" aria-label={`Close ${t.name}`} onClick={() => closeTab(t.id)}>
-                  <Icon name="close" />
-                </button>
-              )}
-            </span>
+        <nav aria-label="Sheets" ref={sheetTabs}>
+          {books.map((b) => (
+            <div key={b.id} className="file" role="group" aria-label={b.name}>
+              <div className="file-name">
+                <h1 data-full="">{b.name}</h1>
+                {books.length > 1 && (
+                  <button className="tab-close" aria-label={`Close ${b.name}`} data-tip="Close this file and its tabs" onClick={() => closeBook(b.id)}>
+                    <Icon name="close" />
+                  </button>
+                )}
+              </div>
+              {tabs
+                .filter((t) => t.book === b.id)
+                .map((t) => (
+                  <span key={t.id} className={`tab ${t.id === active ? 'on' : panes.includes(t.id) ? 'shown' : ''}`}>
+                    <button aria-current={t.id === active ? 'page' : undefined} onClick={() => display(showTab(shown, t.id))}>
+                      {t.name}
+                    </button>
+                    {split && panes.length < MAX_PANES && !panes.includes(t.id) && (
+                      <button className="tab-close" aria-label={`Show ${t.name} beside the others`} data-tip="Show beside the others" onClick={() => display(addBeside(shown, t.id))}>
+                        <Icon name="split" />
+                      </button>
+                    )}
+                    {t.sheet === null && (
+                      <button className="tab-close" aria-label={`Close ${t.name}`} onClick={() => closeTabs([t])}>
+                        <Icon name="close" />
+                      </button>
+                    )}
+                  </span>
+                ))}
+            </div>
           ))}
         </nav>
+        {tabs.length > 1 && (
+          <button
+            className="plain split-button"
+            aria-label="Side by side"
+            aria-pressed={split}
+            data-tip={split ? 'Go back to one sheet' : books.length > 1 ? 'See your open files at the same time' : 'See two sheets at the same time'}
+            onClick={() => display({ panes: split ? [active] : [active, ...companions(tabs, active)], active })}
+          >
+            <Icon name="split" />
+            <span>Side by side</span>
+          </button>
+        )}
         <button className="outline" onClick={() => fileInput.current!.click()}>
-          Open a file
+          Open files
         </button>
         <WhatsNewButton />
         <ThemeButton />
@@ -235,16 +327,52 @@ export function App() {
           {error}
         </p>
       )}
-      {tab.table ? (
-        <Sheet key={tab.id} fileName={fileName} tab={{ ...tab, table: tab.table }} sheets={tabs.filter((t) => t.id !== tab.id).map((t) => ({ id: String(t.id), name: t.name, table: t.table, read: () => call('read', t.sheet!) }))} busy={busy} settings={settings} onSettings={(next) => {
-          setSettings(next)
-          saveSettings(next)
-        }} onChange={(patch) => patchTab(tab.id, patch)} onHeader={(n) => load(tab, n)} onPullOut={pullOut} />
-      ) : (
-        <p className="loading" role="status">
-          {busy}
-        </p>
-      )}
+      <main className={`panes ${split ? 'split' : ''} ${compact ? 'compact' : ''}`} style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+        {panes.map((id, i) => {
+          const t = tabs.find((x) => x.id === id)!
+          const title = `${bookName(t.book)}, ${t.name}`
+          const use = () => setShown((now) => (now.panes.includes(id) && now.active !== id ? { ...now, active: id } : now))
+          const status = t.busy || (id === active ? busy : '')
+          return (
+            // The click matters as well as the press: a menu closing in another pane takes the focus back there in between.
+            <section key={id} className={`pane ${id === active ? 'on' : ''}`} aria-label={split ? title : undefined} style={{ gridColumn: columns === 2 && i === panes.length - 1 && i % 2 === 0 ? 'span 2' : undefined }} onPointerDownCapture={use} onClickCapture={use} onFocusCapture={use}>
+              {split && (
+                <header className="pane-head">
+                  <strong data-full="">{bookName(t.book)}</strong>
+                  <span data-full="">{t.name}</span>
+                  <button className="tab-close" aria-label={`Hide ${title}`} data-tip="Hide this pane. The file stays open." onClick={() => display(remove(shown, [id], id))}>
+                    <Icon name="close" />
+                  </button>
+                </header>
+              )}
+              {t.table ? (
+                <Sheet
+                  fileName={bookName(t.book)}
+                  tab={{ ...t, table: t.table }}
+                  sheets={sourcesFor(t)}
+                  busy={status}
+                  compact={compact}
+                  settings={settings}
+                  onSettings={(next) => {
+                    setSettings(next)
+                    saveSettings(next)
+                  }}
+                  onChange={(patch) => patchTab(id, patch)}
+                  onHeader={(n) => {
+                    setError('')
+                    void load(t, n)
+                  }}
+                  onPullOut={(table, name) => pullOut(t, table, name)}
+                />
+              ) : (
+                <p className="loading" role="status">
+                  {status}
+                </p>
+              )}
+            </section>
+          )
+        })}
+      </main>
     </div>
   )
 }
@@ -263,6 +391,8 @@ interface SheetProps {
   /** The other tabs, for looking values up. */
   sheets: Source[]
   busy: string
+  /** There is little width, on a phone or beside other sheets. */
+  compact: boolean
   settings: Settings
   onSettings: (settings: Settings) => void
   onChange: (patch: Partial<Tab>) => void
@@ -270,11 +400,13 @@ interface SheetProps {
   onPullOut: (table: Table, name: string) => void
 }
 
-function Sheet({ fileName, tab, sheets, busy, settings, onSettings, onChange, onHeader, onPullOut }: SheetProps) {
+function Sheet({ fileName, tab, sheets, busy, compact, settings, onSettings, onChange, onHeader, onPullOut }: SheetProps) {
   const { table, view, flipped = false, widths = NO_WIDTHS, order = NO_ORDER } = tab
   const Layout = flipped ? FlippedGrid : Grid
   const [adjusting, setAdjusting] = useState<DOMRect | null>(null)
-  const [rail, setRail] = useState(() => window.innerWidth > 760)
+  const [railPick, setRail] = useState<boolean | null>(null)
+  // Until someone chooses, the column list shows where there is room for it.
+  const rail = railPick ?? !compact
   const [menu, setMenu] = useState<{ col: number; anchor: DOMRect } | null>(null)
   const [reading, setReading] = useState<OpenCell | null>(null)
   const [reveal, setReveal] = useState<{ col: number } | null>(null)
@@ -360,7 +492,7 @@ function Sheet({ fileName, tab, sheets, busy, settings, onSettings, onChange, on
           onPickAll={(next) => set({ picks: next })}
         />
       )}
-      <main>
+      <div className="sheet-main">
         <div className="tools">
           <button className="plain" aria-pressed={rail} onClick={() => setRail(!rail)}>
             Columns
@@ -462,7 +594,7 @@ function Sheet({ fileName, tab, sheets, busy, settings, onSettings, onChange, on
             Convert
           </button>
         </section>
-      </main>
+      </div>
       {adjusting && <SettingsPanel settings={settings} anchor={adjusting} flipped={flipped} onChange={onSettings} onClose={() => setAdjusting(null)} />}
       {reading && <CellReader table={table} cell={reading} onKeep={keep} onClose={() => setReading(null)} />}
       {menu && (

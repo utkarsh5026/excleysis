@@ -21,6 +21,8 @@ interface Props {
   onClose: () => void
 }
 
+/** The worker's id for the file opened here. The page numbers its own files from 1. */
+const LOOKUP_BOOK = 0
 const PREVIEW_ROWS = 50
 /** Unmatched values named before the rest are only counted. */
 const SHOWN = 5
@@ -35,6 +37,8 @@ export function LookupPanel({ table, col, sheets, onApply, onClose }: Props) {
   const [status, setStatus] = useState(sheets.length ? `Reading ${sheets[0].name}` : '')
   // Only the newest load may change the panel.
   const request = useRef(0)
+
+  useEffect(() => () => void call('close', LOOKUP_BOOK), [])
 
   const read = (source: Source) => {
     const mine = ++request.current
@@ -66,9 +70,9 @@ export function LookupPanel({ table, col, sheets, onApply, onClose }: Props) {
     setChosen(null)
     setStatus(`Opening ${picked.name}`)
     try {
-      const names = await call('open', await picked.arrayBuffer(), picked.name, true)
+      const names = await call('open', LOOKUP_BOOK, await picked.arrayBuffer(), picked.name)
       if (mine !== request.current) return
-      const next = names.map((sheet, i): Source => ({ id: `other-${i}`, name: names.length > 1 ? `${picked.name}, ${sheet}` : picked.name, table: null, read: () => call('read', sheet, undefined, true) }))
+      const next = names.map((sheet, i): Source => ({ id: `other-${i}`, name: names.length > 1 ? `${picked.name}, ${sheet}` : picked.name, table: null, read: () => call('read', LOOKUP_BOOK, sheet) }))
       setOthers(next)
       await load(next[0])
     } catch (e) {

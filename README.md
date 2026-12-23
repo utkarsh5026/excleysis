@@ -8,7 +8,8 @@ Open a spreadsheet, highlight the columns and rows you need, and take them out i
 
 ## Use it
 
-- **Open** Excel (`.xlsx`, `.xlsm`, `.xlsb`, `.xls`), OpenDocument, CSV or TSV files.
+- **Open** Excel (`.xlsx`, `.xlsm`, `.xlsb`, `.xls`), OpenDocument, CSV or TSV files. Opening another file keeps the ones already open.
+- **See several files at once**: open or drop a few together and they appear side by side, up to four at a time. **Side by side** at the top turns this on or off, and also works for two sheets of one file. Click a pane, then a sheet name, to change what it shows. Each pane picks, filters and converts on its own.
 - **Pick columns** by clicking their names, and **pick rows** by clicking their numbers (hold Shift for a range).
 - **Spot repeated values** by color: a text column with two to eight short values has a color for each one, matched in the sidebar and the filter menu.
 - **Read long text** by resting the pointer on a cell that is cut off, or click it to open the full text, copy it, or keep only the rows that match.
@@ -69,6 +70,7 @@ Dependabot proposes updates every Monday. It may not cover SheetJS (`xlsx`), whi
 | `src/recipe.ts`, `src/recipeStore.ts` | Runs a saved recipe on a table, and keeps recipes in the browser |
 | `src/widths.ts`, `src/ColumnEdge.tsx` | Work out column widths, and the edge that changes them |
 | `src/order.ts`, `src/columnMove.ts` | Work out the column order, and dragging a column to change it |
+| `src/panes.ts` | Works out which sheets are side by side, and how they are laid out |
 | `src/Grid.tsx`, `src/FlippedGrid.tsx` | Draw the sheet, upright or flipped |
 | `src/settings.ts`, `src/SettingsPanel.tsx` | The display settings, the sizes they add up to, and the panel that changes them |
 | `src/Tip.tsx`, `src/CellReader.tsx` | The hover card used across the page, and the box that opens a long cell to read |

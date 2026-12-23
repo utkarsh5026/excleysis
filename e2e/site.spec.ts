@@ -761,3 +761,81 @@ for (const theme of ['light', 'dark'] as const) {
     await button(page, 'Reset settings').click()
   })
 }
+
+const csv = (name: string, text: string) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) })
+
+test('shows several files side by side', async ({ page }) => {
+  const files = [csv('may.csv', 'City,Sales\nOslo,10\nPune,20'), csv('june.csv', 'City,Sales\nOslo,30\nLima,40')]
+  await page.locator('input[type=file]').setInputFiles(files)
+  const may = page.getByRole('region', { name: /^may\.csv/ })
+  const june = page.getByRole('region', { name: /^june\.csv/ })
+  await expect(may.getByRole('cell', { name: 'Pune' })).toBeVisible()
+  await expect(june.getByRole('cell', { name: 'Lima' })).toBeVisible()
+  const [a, b] = [(await may.boundingBox())!, (await june.boundingBox())!]
+  expect([b.y, b.width]).toEqual([a.y, a.width])
+  expect(b.x).toBeGreaterThanOrEqual(a.x + a.width)
+
+  // Each pane has its own filters and selection.
+  await june.getByRole('cell', { name: 'Oslo' }).getByRole('button').click()
+  await expect(june.locator('.count')).toHaveText('1 of 2 rows')
+  await expect(may.locator('.count')).toHaveText('2 rows')
+
+  // Another file replaces only the pane in use, and the others can be brought back.
+  await upload(page, 'july.csv', Buffer.from('City,Sales\nRome,50'))
+  const july = page.getByRole('region', { name: /^july\.csv/ })
+  await expect(july.getByRole('cell', { name: 'Rome' })).toBeVisible()
+  await expect(may).toBeVisible()
+  await expect(june).toBeHidden()
+  await page.getByRole('group', { name: 'june.csv' }).getByRole('button', { name: /beside the others$/ }).click()
+  await expect(june.locator('.count')).toHaveText('1 of 2 rows')
+  await expect(page.getByRole('table')).toHaveCount(3)
+
+  // Values can be looked up in the other open files.
+  await july.getByRole('button', { name: 'Calculate', exact: true }).click()
+  await button(page, 'Look up from another sheet').click()
+  await expect(page.getByLabel('Look in').getByRole('option', { name: /^may\.csv, / })).toHaveCount(1)
+  await page.getByRole('dialog', { name: 'Look up' }).getByRole('button', { name: 'Close' }).click()
+
+  await button(page, 'Close may.csv').click()
+  await expect(may).toBeHidden()
+  await june.getByRole('button', { name: /^Hide june/ }).click()
+  await expect(page.getByRole('table')).toHaveCount(1)
+  await button(page, 'Side by side').click()
+  await expect(june.locator('.count')).toHaveText('1 of 2 rows')
+  await button(page, 'Side by side').click()
+  await expect(page.getByRole('cell', { name: 'Rome' })).toBeVisible()
+  await expect(page.getByRole('table')).toHaveCount(1)
+})
+
+test('moves to the pane that was pressed, even while a menu is open in another', async ({ page }) => {
+  await page.locator('input[type=file]').setInputFiles([csv('a.csv', 'City\nOslo'), csv('b.csv', 'Town\nLima')])
+  const b = page.getByRole('region', { name: /^b\.csv/ })
+  await expect(b.getByRole('table')).toBeVisible()
+  await button(page, 'Sort and filter City').click()
+  await b.locator('.count').click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(b).toHaveClass(/\bon\b/)
+})
+
+test('opens the good files when one of several is broken', async ({ page }) => {
+  await page.locator('input[type=file]').setInputFiles([{ name: 'broken.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('504b0304aaaa', 'hex') }, csv('ok.csv', 'City\nOslo')])
+  await expect(page.getByRole('cell', { name: 'Oslo' })).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('Could not open broken.xlsx')
+})
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`keeps files side by side readable, and on a phone, in the ${theme} theme`, async ({ page }) => {
+    await page.evaluate((t) => localStorage.setItem('excleysis-theme', t), theme)
+    await page.reload()
+    await page.locator('input[type=file]').setInputFiles([csv('a.csv', 'City\nOslo'), csv('b.csv', 'Town\nLima')])
+    await expect(page.getByRole('table')).toHaveCount(2)
+    expect(await page.evaluate(lowContrast, ['.pane.on .pane-head strong', '.pane:not(.on) .pane-head strong', '.tab.shown button', '.split-button'])).toEqual([])
+
+    await page.setViewportSize({ width: 390, height: 800 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+    expect((await page.getByLabel('Sheets').boundingBox())!.width).toBeGreaterThan(300)
+    await expect(page.locator('.tab.on')).toBeInViewport({ ratio: 1 })
+    const [a, b] = await Promise.all(['a', 'b'].map((n) => page.getByRole('region', { name: new RegExp(`^${n}\\.csv`) }).boundingBox()))
+    expect(b!.y).toBeGreaterThanOrEqual(a!.y + a!.height)
+  })
+}
