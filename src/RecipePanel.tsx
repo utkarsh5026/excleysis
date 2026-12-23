@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FORMATS } from './convert'
+import { Code } from './Code'
 import { Icon } from './Icon'
 import { copyTable, downloadTable } from './output'
-import { previewText, runRecipe, type Swaps } from './recipe'
+import { previewText, runRecipe, type Run, type Swaps } from './recipe'
 import { deleteRecipe, loadRecipes } from './recipeStore'
-import { plural, type Table, type View } from './table'
+import { plural, type Table } from './table'
 
 interface Props {
   table: Table
   fileName: string
   sheetName: string
-  onShow: (view: View) => void
+  onShow: (run: Run) => void
   onClose: () => void
 }
 
@@ -69,7 +70,7 @@ export function RecipePanel({ table, fileName, sheetName, onShow, onClose }: Pro
       {!recipe || !run || !format || !options || !name ? (
         <div className="recipes-empty">
           <h3>No recipes yet</h3>
-          <p>A recipe remembers your filters, columns, names and format, so you can repeat them on another file. Set up a selection, press Convert, then “Save as recipe”.</p>
+          <p>A recipe remembers your cleaning, filters, columns, names and format, so you can repeat them on another file. Set up a selection, press Convert, then “Save as recipe”.</p>
         </div>
       ) : (
         <div className="convert-body">
@@ -127,7 +128,7 @@ export function RecipePanel({ table, fileName, sheetName, onShow, onClose }: Pro
               </div>
             )}
             <pre tabIndex={0} aria-label="Preview">
-              {preview || (run.problems.length ? 'Settle the columns above to see the result.' : run.cols.length ? 'No rows are left. Untick a step to see where they went.' : 'No columns are left.')}
+              {preview && recipe ? <Code text={preview} format={recipe.format} /> : (run.problems.length ? 'Settle the columns above to see the result.' : run.cols.length ? 'No rows are left. Untick a step to see where they went.' : 'No columns are left.')}
             </pre>
             <footer>
               <span role="status">{status || (run.output ? `${plural(run.output.rowCount, 'row')}, ${plural(run.output.columns.length, 'column')}` : '')}</span>
@@ -149,7 +150,7 @@ export function RecipePanel({ table, fileName, sheetName, onShow, onClose }: Pro
                 className="outline"
                 disabled={!run.output}
                 onClick={() => {
-                  onShow(run.view)
+                  onShow(run)
                   dialog.current!.close()
                 }}
               >

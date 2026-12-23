@@ -2,17 +2,22 @@ import type { WorkBook } from 'xlsx'
 import type { Table } from './table'
 import { openWorkbook, readTable, writeTable } from './workbook'
 
-let book: WorkBook | null = null
+/** Every open file, by the id the page gave it. */
+const books = new Map<number, WorkBook>()
 
 const api = {
-  open(data: ArrayBuffer, fileName: string): string[] {
-    book = openWorkbook(data, fileName)
+  open(id: number, data: ArrayBuffer, fileName: string): string[] {
+    const book = openWorkbook(data, fileName)
+    books.set(id, book)
     return book.SheetNames
   },
-  read(sheet: string, headerRow?: number): Table {
-    if (!book) throw new Error('No file is open')
+  read(id: number, sheet: string, headerRow?: number): Table {
+    const book = books.get(id)
+    if (!book) throw new Error('The file is no longer open')
     return readTable(book, sheet, headerRow)
   },
+  /** Frees the memory a file takes. */
+  close: (id: number): void => void books.delete(id),
   write: (table: Table, sheetName: string): ArrayBuffer => writeTable(table, sheetName),
 }
 export type Api = typeof api

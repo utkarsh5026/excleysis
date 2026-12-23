@@ -1,5 +1,5 @@
 import { call } from './client'
-import { convert, FORMATS, type Format, type Options } from './convert'
+import { convert, FORMATS, htmlPage, type Format, type Options } from './convert'
 import { plural, type Table } from './table'
 
 const reason = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -17,7 +17,7 @@ export async function copyTable(table: Table, format: Exclude<Format, 'excel'>, 
 export async function downloadTable(table: Table, format: Format, options: Options, name: string): Promise<string> {
   try {
     const info = FORMATS.find((f) => f.id === format)!
-    const data = format === 'excel' ? await call('write', table, name) : convert(table, format, options)
+    const data = format === 'excel' ? await call('write', table, name) : format === 'html' ? htmlPage(convert(table, format, options), name) : convert(table, format, options)
     const url = URL.createObjectURL(new Blob([data], { type: info.mime }))
     Object.assign(document.createElement('a'), { href: url, download: `${name.replace(/[\\/:*?"<>|]/g, ' ')}.${info.ext}` }).click()
     setTimeout(() => URL.revokeObjectURL(url), 10_000)

@@ -1,3 +1,4 @@
+import { isCleanStep } from './clean'
 import { FORMATS } from './convert'
 import type { Recipe } from './recipe'
 
@@ -12,6 +13,7 @@ function isRecipe(x: unknown): x is Recipe {
     isObject(x) &&
     typeof x.id === 'string' &&
     typeof x.name === 'string' &&
+    (x.clean === undefined || (Array.isArray(x.clean) && x.clean.every(isCleanStep))) &&
     typeof x.query === 'string' &&
     isNumberOrNull(x.limit) &&
     (x.sort === null || (isObject(x.sort) && typeof x.sort.column === 'string')) &&

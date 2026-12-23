@@ -1,128 +1,180 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { CellText, type OpenCell } from './CellText'
+import { ColumnEdge } from './ColumnEdge'
+import { useColumnMove } from './columnMove'
 import { Icon } from './Icon'
-import { textAt, type Table, type View } from './table'
+import { useKeepPlace, usePort, windowOf } from './scroll'
+import { layoutOf, type Settings } from './settings'
+import { isNegative, textAt, type Column, type Table, type View } from './table'
+import { fitWidth, layOut, type Widths } from './widths'
+import { isProse, MOST_LINES, useRowSizes } from './wrap'
 
-const HEAD = 42
+export const HEAD = 42
 const GUTTER = 64
-// Browsers cap an element's height, so past this the scrollbar covers more rows per pixel instead.
-const MAX_HEIGHT = 15_000_000
+/** Frozen columns may take up this much of the width, so the others can still be seen. */
+const MOST_FROZEN = 0.65
 
-interface Props {
+/** Classes and text size shared by both ways of drawing the sheet. */
+export const gridLook = (settings: Settings) => {
+  const { font, lineHeight, padding, fit } = layoutOf(settings)
+  return {
+    className: `grid lines-${settings.gridlines} ${settings.stripes ? 'striped' : ''} ${fit ? 'fit' : ''}`,
+    style: { fontSize: font, '--lines': fit ? MOST_LINES : settings.lines, '--line-height': `${lineHeight}px`, '--above': `${Math.floor(padding / 2)}px` } as CSSProperties,
+  }
+}
+export const cellLook = (settings: Settings, column: Column, row: number) => `${settings.lines !== '1' && isProse(column, textAt(column, row)) ? 'wrap' : ''} ${settings.negatives && isNegative(column, row) ? 'negative' : ''}`
+
+export interface GridProps {
   table: Table
   rows: number[]
   cols: number[]
   view: View
-  rowHeight: number
+  settings: Settings
+  widths: Widths
   /** Column to scroll to; a new object scrolls again. */
   reveal: { col: number } | null
   onPickColumn: (col: number) => void
   onPickRow: (index: number, range: boolean) => void
   onMenu: (col: number, anchor: DOMRect) => void
   onKeep: (col: number, text: string) => void
+  onOpen: (cell: OpenCell) => void
+  onResize: (col: number, width: number) => void
+  /** Move a column to a gap between the ones in view, where 0 is before the first. */
+  onMove: (col: number, slot: number) => void
 }
 
-export function Grid({ table, rows, cols, view, rowHeight, reveal, onPickColumn, onPickRow, onMenu, onKeep }: Props) {
+export function Grid({ table, rows, cols, view, settings, widths, reveal, onPickColumn, onPickRow, onMenu, onKeep, onOpen, onResize, onMove }: GridProps) {
   const box = useRef<HTMLDivElement>(null)
-  const [port, setPort] = useState({ top: 0, left: 0, width: 1200, height: 800 })
-
-  useLayoutEffect(() => {
-    const el = box.current!
-    const read = () => setPort({ top: el.scrollTop, left: el.scrollLeft, width: el.clientWidth, height: el.clientHeight })
-    read()
-    const watcher = new ResizeObserver(read)
-    watcher.observe(el)
-    el.addEventListener('scroll', read, { passive: true })
-    return () => {
-      watcher.disconnect()
-      el.removeEventListener('scroll', read)
-    }
-  }, [])
+  const port = usePort(box)
+  const { font, lineHeight, rowHeight, fit: fitted, widthScale, freeze } = useMemo(() => layoutOf(settings), [settings])
 
   // Results changed, so the old scroll position no longer points at anything meaningful.
   useEffect(() => {
     box.current!.scrollTop = 0
   }, [rows])
 
-  // Spare room is shared out so a narrow table still fills the screen.
+  // Kept here until the drag ends, so only the grid is drawn again on every move.
+  const [drag, setDrag] = useState<Widths | null>(null)
+  const settled = useMemo(() => {
+    const columns = cols.map((c) => ({ name: table.columns[c].name, width: table.columns[c].width * widthScale }))
+    return layOut(columns, widths, GUTTER, port.width)
+  }, [table, cols, port.width, widths, widthScale])
   const lefts = useMemo(() => {
-    const natural = cols.reduce((n, c) => n + table.columns[c].width, 0)
-    const stretch = Math.min(1.8, Math.max(1, (port.width - GUTTER) / (natural || 1)))
-    const out = [GUTTER]
-    for (const c of cols) out.push(out[out.length - 1] + Math.floor(table.columns[c].width * stretch))
-    return out
-  }, [table, cols, port.width])
+    if (!drag) return settled
+    const columns = cols.map((c, i) => ({ name: table.columns[c].name, width: settled[i + 1] - settled[i] }))
+    return layOut(columns, drag, GUTTER, 0)
+  }, [table, cols, settled, drag])
+
+  let frozen = Math.min(freeze, cols.length)
+  while (frozen && lefts[frozen] > port.width * MOST_FROZEN) frozen--
+  /** Where the part that scrolls sideways begins. */
+  const side = lefts[frozen]
+
+  const moving = useColumnMove(box, cols, lefts, frozen, onMove)
+
+  const fit = (c: number, head: Element) => {
+    const column = table.columns[c]
+    const pen = document.createElement('canvas').getContext('2d')!
+    const style = getComputedStyle(box.current!)
+    const measure = (weight: string) => {
+      pen.font = `${weight} ${style.fontSize} ${style.fontFamily}`
+      return (text: string) => pen.measureText(text.replace(/\s+/g, ' ')).width
+    }
+    const name = measure('600')(column.name) + head.querySelector('.head-menu')!.clientWidth + 14
+    onResize(c, fitWidth(name, new Set(rows.map((r) => textAt(column, r))), measure(style.fontWeight), 26))
+  }
 
   useEffect(() => {
     if (!reveal) return
     const el = box.current!
     const i = cols.indexOf(reveal.col)
-    if (i < 0) return
-    if (lefts[i] < el.scrollLeft + GUTTER) el.scrollLeft = lefts[i] - GUTTER
+    if (i < frozen) return
+    if (lefts[i] < el.scrollLeft + side) el.scrollLeft = lefts[i] - side
     else if (lefts[i + 1] > el.scrollLeft + el.clientWidth) el.scrollLeft = lefts[i + 1] - el.clientWidth
     // Only a new request scrolls; a resize must not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reveal])
 
   // Only the cells on screen exist in the page. That is what keeps a huge sheet smooth.
-  const bodyHeight = Math.max(rowHeight, port.height - HEAD)
-  const real = rows.length * rowHeight
-  const height = Math.min(real, MAX_HEIGHT)
-  const scale = height > bodyHeight ? Math.max(0, real - bodyHeight) / (height - bodyHeight) : 1
-  const offset = Math.min(port.top * scale, Math.max(0, real - bodyHeight))
-  const first = Math.max(0, Math.floor(offset / rowHeight) - 4)
-  const last = Math.min(rows.length, Math.ceil((offset + bodyHeight) / rowHeight) + 4)
-  const shown = cols.map((c, i) => ({ c, left: lefts[i], width: lefts[i + 1] - lefts[i] })).filter(({ left, width }) => left + width > port.left && left < port.left + port.width)
+  // Rows take their new heights when a drag ends, so they do not jump about during it.
+  const sizes = useRowSizes({ table, rows, cols, widths: cols.map((_c, i) => settled[i + 1] - settled[i]), font, lineHeight, rowHeight, fit: fitted })
+  const down = windowOf(rows.length, sizes, port.height - HEAD, port.top)
+  useKeepPlace(box, sizes, down)
+  const placed = cols.map((c, i) => ({ c, left: lefts[i], width: lefts[i + 1] - lefts[i] }))
+  const still = placed.slice(0, frozen)
+  const shown = placed.slice(frozen).filter(({ left, width }) => left + width > port.left + side && left < port.left + port.width)
 
   const picked = useMemo(() => new Set(view.picks), [view.picks])
   const pickedRows = useMemo(() => new Set(view.rowPicks), [view.rowPicks])
   const filtered = new Set(view.filters.map((f) => f.col))
   const total = lefts[lefts.length - 1]
 
-  return (
-    <div className="grid" ref={box} role="table" aria-rowcount={rows.length + 1} aria-colcount={cols.length + 1} tabIndex={0} aria-label="Sheet">
-      <div className="grid-head" role="row" style={{ width: total, height: HEAD }}>
-        <div className="corner" role="columnheader" style={{ width: GUTTER }}>
-          Row
-        </div>
-        {shown.map(({ c, left, width }) => {
-          const column = table.columns[c]
-          const sorted = view.sort?.col === c ? (view.sort.desc ? 'descending' : 'ascending') : undefined
-          return (
-            <div key={c} role="columnheader" aria-sort={sorted} className={`head ${column.kind} ${picked.has(c) ? 'picked' : ''}`} style={{ left, width }}>
-              <button className="head-name" aria-pressed={picked.has(c)} title={column.name} onClick={() => onPickColumn(c)}>
-                {column.name}
-              </button>
-              <button className={`head-menu ${sorted || filtered.has(c) ? 'active' : ''}`} aria-label={`Sort and filter ${column.name}`} onClick={(e) => onMenu(c, e.currentTarget.getBoundingClientRect())}>
-                <Icon name={sorted === 'ascending' ? 'up' : 'down'} />
-              </button>
-            </div>
-          )
-        })}
+  const head = ({ c, left, width }: (typeof placed)[number]) => {
+    const column = table.columns[c]
+    const sorted = view.sort?.col === c ? (view.sort.desc ? 'descending' : 'ascending') : undefined
+    return (
+      <div key={c} role="columnheader" aria-sort={sorted} className={`head ${column.kind} ${picked.has(c) ? 'picked' : ''} ${moving.col === c ? 'lifted' : ''}`} style={{ left, width }}>
+        <button className="head-name" data-col={c} aria-pressed={picked.has(c)} data-full="" onClick={() => onPickColumn(c)}>
+          {column.name}
+        </button>
+        <button className={`head-menu ${sorted || filtered.has(c) ? 'active' : ''}`} aria-label={`Sort and filter ${column.name}`} onClick={(e) => onMenu(c, e.currentTarget.getBoundingClientRect())}>
+          <Icon name={sorted === 'ascending' ? 'up' : 'down'} />
+        </button>
+        <ColumnEdge name={column.name} width={width} onDrag={(w) => setDrag(w === null ? null : { [column.name]: w })} onResize={(w) => onResize(c, w)} onFit={(el) => fit(c, el)} />
       </div>
-      <div style={{ position: 'relative', height, width: total }}>
-        {rows.slice(first, last).map((r, k) => {
-          const i = first + k
+    )
+  }
+  const cell = (r: number, { c, left, width }: (typeof placed)[number]) => {
+    const column = table.columns[c]
+    const text = textAt(column, r)
+    return (
+      <div key={c} role="cell" className={`cell ${column.kind} ${cellLook(settings, column, r)} ${picked.has(c) ? 'picked' : ''} ${moving.col === c ? 'lifted' : ''}`} style={{ left, width }} data-full="" data-from={`${column.name}, row ${r + 1}`}>
+        <CellText column={column} text={text} onKeep={() => onKeep(c, text)} onOpen={(anchor) => onOpen({ col: c, row: r, anchor })} />
+      </div>
+    )
+  }
+  /** Holds the row numbers and any frozen columns at the left edge. */
+  const pinned = (inside: ReactNode) => (
+    <div className={`frozen ${frozen ? 'pinned' : ''}`} role="presentation" style={{ width: side }}>
+      {inside}
+    </div>
+  )
+  const look = gridLook(settings)
+
+  return (
+    <div {...look} ref={box} role="table" aria-rowcount={rows.length + 1} aria-colcount={cols.length + 1} tabIndex={0} aria-label="Sheet">
+      <div className={`grid-head ${moving.col === null ? '' : 'moving'}`} role="row" style={{ width: total, height: HEAD }} {...moving.handlers}>
+        {pinned(
+          <>
+            <div className="corner" role="columnheader" style={{ width: GUTTER }}>
+              Row
+            </div>
+            {still.map(head)}
+          </>,
+        )}
+        {shown.map(head)}
+        {moving.line !== null && <div className="drop-line" style={{ left: Math.min(moving.line, total - 2) - 1, height: port.height }} />}
+        {moving.col !== null && (
+          <div ref={moving.label} className="move-label" aria-hidden="true">
+            {table.columns[moving.col].name}
+          </div>
+        )}
+      </div>
+      <div style={{ position: 'relative', height: down.length, width: total }}>
+        {rows.slice(down.first, down.last).map((r, k) => {
+          const i = down.first + k
           const on = pickedRows.has(r)
           return (
-            <div key={r} role="row" aria-rowindex={i + 2} className={`row ${on ? 'picked' : ''}`} style={{ top: port.top + i * rowHeight - offset, height: rowHeight, width: total }}>
-              <button className="gutter" style={{ width: GUTTER }} aria-pressed={on} aria-label={`Pick row ${r + 1}`} title="Pick this row. Hold Shift to pick a range." onClick={(e) => onPickRow(i, e.shiftKey)}>
-                {(r + 1).toLocaleString('en-US')}
-              </button>
-              {shown.map(({ c, left, width }) => {
-                const column = table.columns[c]
-                const text = textAt(column, r)
-                return (
-                  <div key={c} role="cell" className={`cell ${column.kind} ${picked.has(c) ? 'picked' : ''}`} style={{ left, width }} title={text.length > 30 ? text : undefined}>
-                    {column.kind === 'text' && text ? (
-                      <button title={text.length > 30 ? text : `Keep only rows where ${column.name} is ${text}`} onClick={() => onKeep(c, text)}>
-                        {text}
-                      </button>
-                    ) : (
-                      text
-                    )}
-                  </div>
-                )
-              })}
+            <div key={r} role="row" aria-rowindex={i + 2} className={`row ${i % 2 ? 'odd' : ''} ${on ? 'picked' : ''}`} style={{ top: down.at(i), height: down.sizeOf(i), width: total }}>
+              {pinned(
+                <>
+                  <button className="gutter" style={{ width: GUTTER }} aria-pressed={on} aria-label={`Pick row ${r + 1}`} data-tip="Pick this row. Hold Shift to pick a range." onClick={(e) => onPickRow(i, e.shiftKey)}>
+                    {(r + 1).toLocaleString('en-US')}
+                  </button>
+                  {still.map((at) => cell(r, at))}
+                </>,
+              )}
+              {shown.map((at) => cell(r, at))}
             </div>
           )
         })}

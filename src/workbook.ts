@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx'
 import { jsonToSheets, parseJsonText } from './jsonImport'
-import { summarise, textAt, type Column, type Kind, type Table, type Value } from './table'
+import { measure, summarise, type Column, type Kind, type Table, type Value } from './table'
 
 type Row = (XLSX.CellObject | undefined)[]
 
@@ -132,9 +132,7 @@ export function readTable(book: XLSX.WorkBook, sheetName: string, headerRow?: nu
     const part = { name: seen > 1 ? `${base} (${seen})` : base, kind, values, text: differs ? text : null, format }
     const column: Column = { ...part, summary: summarise(part), width: 0 }
 
-    let longest = column.name.length + 4
-    for (let r = 0; r < Math.min(values.length, 300); r++) longest = Math.max(longest, textAt(column, r).length)
-    column.width = Math.min(320, Math.max(84, Math.round(longest * 7.8 + 32)))
+    column.width = measure(column)
     columns.push(column)
   }
   return { columns, rowCount: body.length, headerRow: header, date1904: book.Workbook?.WBProps?.date1904 ?? false }

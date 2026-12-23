@@ -4,6 +4,14 @@ export type Kind = 'text' | 'number' | 'date'
 export interface Summary {
   about: string
   bars: number[]
+  /** The values of a column that repeats a few short ones, most common first. Each has its own color in the sidebar and the filter menu. */
+  tags?: string[]
+}
+
+/** The color of a repeated value, or undefined where the column has no colors. */
+export function tagColor(column: Column, text: string): string | undefined {
+  const i = column.summary.tags?.indexOf(text) ?? -1
+  return i < 0 ? undefined : `var(--c${i})`
 }
 
 /** Data is stored by column, so working on one column never touches the others. */
@@ -51,14 +59,16 @@ export function textAt(column: Column, row: number): string {
   return column.text?.[row] ?? (typeof v === 'boolean' ? String(v).toUpperCase() : String(v))
 }
 
-const isPercent = (c: Column) => c.format?.includes('%') ?? false
+export const isNegative = (c: Column, row: number) => typeof c.values[row] === 'number' && c.values[row] < 0
+
+export const isPercent = (c: Column) => c.format?.includes('%') ?? false
 
 export function formatNumber(column: Column, n: number): string {
   if (isPercent(column)) return (n * 100).toLocaleString('en-US', { maximumFractionDigits: 1 }) + '%'
   return n.toLocaleString('en-US', { maximumFractionDigits: 2 })
 }
 
-function compare(a: Value, b: Value): number {
+export function compare(a: Value, b: Value): number {
   if (typeof a === 'number' && typeof b === 'number') return a - b
   if (typeof a === 'number') return -1
   if (typeof b === 'number') return 1
@@ -105,6 +115,27 @@ export function countValues(column: Column, rowCount: number): [string, number][
   return [...counts].sort((a, b) => b[1] - a[1] || compare(a[0], b[0]))
 }
 
+const isDateFormat = (format: string) => /[ymdhs]/i.test(format.replace(/"[^"]*"|\[[^\]]*\]|\\./g, ''))
+
+/** A column counts as numbers or dates when at least nine in ten of its filled cells are. */
+export function kindOf(values: Value[], format: string | null): Kind {
+  let filled = 0
+  let numbers = 0
+  for (const v of values) {
+    if (v !== null) filled++
+    if (typeof v === 'number') numbers++
+  }
+  if (!numbers || numbers < filled * 0.9) return 'text'
+  return format && isDateFormat(format) ? 'date' : 'number'
+}
+
+/** A width that fits the name and the first few hundred cells. */
+export function measure(column: Column): number {
+  let longest = column.name.length + 4
+  for (let r = 0; r < Math.min(column.values.length, 300); r++) longest = Math.max(longest, textAt(column, r).length)
+  return Math.min(320, Math.max(84, Math.round(longest * 7.8 + 32)))
+}
+
 const BARS = 6
 
 export function summarise(column: Omit<Column, 'summary' | 'width'>): Summary {
@@ -114,7 +145,9 @@ export function summarise(column: Omit<Column, 'summary' | 'width'>): Summary {
     const filled = counts.reduce((n, [, k]) => n + k, 0)
     if (!filled) return { about: 'Empty', bars: [] }
     if (counts.length === filled && filled > 1) return { about: 'All different', bars: [] }
+    const tagged = counts.length > 1 && counts.length <= 8 && counts.every(([t]) => t.length <= 24 && !t.includes('\n'))
     return {
+      ...(tagged && { tags: counts.map(([t]) => t) }),
       about: counts.length === 1 ? '1 value' : `${counts.length.toLocaleString('en-US')} values`,
       bars: counts.length <= 8 ? counts.map(([, k]) => k) : [],
     }
