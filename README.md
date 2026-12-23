@@ -10,6 +10,7 @@ Open a spreadsheet, highlight the columns and rows you need, and take them out i
 
 - **Open** Excel (`.xlsx`, `.xlsm`, `.xlsb`, `.xls`), OpenDocument, CSV or TSV files.
 - **Pick columns** by clicking their names, and **pick rows** by clicking their numbers (hold Shift for a range).
+- **Spot repeated values** by color: a text column with two to eight short values shows each one in its own color, matched in the sidebar and the filter menu.
 - **Read long text** by resting the pointer on a cell that is cut off, or click it to open the full text, copy it, or keep only the rows that match.
 - **Filter** by clicking any text value that fits its cell, or use the arrow beside a column name to sort and filter.
 - **Flip** a very wide sheet to read it top to bottom: column names run down the left and each row becomes a column. Only the view changes, so picking, filtering and exporting work as before.

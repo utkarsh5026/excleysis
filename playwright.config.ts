@@ -12,6 +12,8 @@ export default defineConfig({
     baseURL: site ?? 'http://localhost:4173/',
     viewport: { width: 1280, height: 800 },
     permissions: ['clipboard-read', 'clipboard-write'],
+    // Colors are read off the page, so nothing may be halfway through an animation.
+    contextOptions: { reducedMotion: 'reduce' },
     trace: 'on-first-retry',
     // Uses an installed Chromium instead of the one Playwright downloads.
     launchOptions: { executablePath: process.env.CHROMIUM_PATH },

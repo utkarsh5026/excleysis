@@ -4,6 +4,14 @@ export type Kind = 'text' | 'number' | 'date'
 export interface Summary {
   about: string
   bars: number[]
+  /** The values of a column that repeats a few short ones, most common first. Each is drawn in its own color. */
+  tags?: string[]
+}
+
+/** The color of a repeated value, or undefined where the column has no colors. */
+export function tagColor(column: Column, text: string): string | undefined {
+  const i = column.summary.tags?.indexOf(text) ?? -1
+  return i < 0 ? undefined : `var(--c${i})`
 }
 
 /** Data is stored by column, so working on one column never touches the others. */
@@ -123,7 +131,7 @@ export function kindOf(values: Value[], format: string | null): Kind {
 export function measure(column: Column): number {
   let longest = column.name.length + 4
   for (let r = 0; r < Math.min(column.values.length, 300); r++) longest = Math.max(longest, textAt(column, r).length)
-  return Math.min(320, Math.max(84, Math.round(longest * 7.8 + 32)))
+  return Math.min(320, Math.max(84, Math.round(longest * 7.8 + (column.summary.tags ? 60 : 32))))
 }
 
 const BARS = 6
@@ -135,7 +143,9 @@ export function summarise(column: Omit<Column, 'summary' | 'width'>): Summary {
     const filled = counts.reduce((n, [, k]) => n + k, 0)
     if (!filled) return { about: 'Empty', bars: [] }
     if (counts.length === filled && filled > 1) return { about: 'All different', bars: [] }
+    const tagged = counts.length > 1 && counts.length <= 8 && counts.every(([t]) => t.length <= 24 && !t.includes('\n'))
     return {
+      ...(tagged && { tags: counts.map(([t]) => t) }),
       about: counts.length === 1 ? '1 value' : `${counts.length.toLocaleString('en-US')} values`,
       bars: counts.length <= 8 ? counts.map(([, k]) => k) : [],
     }
@@ -163,7 +173,9 @@ export function extract(table: Table, cols: number[], rows: number[]): Table {
     const values = rows.map((r) => c.values[r])
     const kind: Kind = c.kind !== 'text' && !values.some((v) => typeof v === 'number') ? 'text' : c.kind
     const part = { ...c, kind, values, text: c.text && rows.map((r) => c.text![r]) }
-    return { ...part, summary: summarise(part) }
+    const column: Column = { ...part, summary: summarise(part) }
+    // Fewer rows can turn a column into repeated values, whose colored labels need more room.
+    return column.summary.tags ? { ...column, width: Math.max(c.width, measure(column)) } : column
   })
   return { columns, rowCount: rows.length, headerRow: 1, date1904: table.date1904 }
 }

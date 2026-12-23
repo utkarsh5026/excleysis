@@ -188,6 +188,27 @@ for (const theme of ['light', 'dark'] as const) {
   })
 }
 
+test('lets people try highlighting before opening a file', async ({ page }) => {
+  const demo = page.getByLabel('Try it: highlight a column')
+  await expect(demo).toContainText('{ "Region": "North", "Revenue": 345 }')
+  await button(page, 'Highlight Revenue').click()
+  await button(page, 'Highlight Product').click()
+  await expect(demo).toContainText('{ "Region": "North", "Product": "Desk lamp" }')
+})
+
+test('gives repeated values the same color in the sheet, the sidebar and the filter menu', async ({ page }) => {
+  await button(page, 'Try sample data').click()
+  const west = page.getByRole('cell', { name: 'West', exact: true }).getByRole('button').first()
+  const dot = await west.evaluate((el) => getComputedStyle(el, '::before').backgroundColor)
+  await button(page, 'Sort and filter Region').click()
+  const row = page.getByRole('dialog').locator('label', { hasText: 'West' })
+  await expect(row.locator('.dot')).toHaveCSS('background-color', dot)
+  await page.keyboard.press('Escape')
+  const bars = await page.locator('.rail-item', { hasText: 'Region' }).locator('.bars i').evaluateAll((all) => all.map((el) => getComputedStyle(el).backgroundColor))
+  expect(new Set(bars).size).toBe(4)
+  expect(bars).toContain(dot)
+})
+
 test('explains a broken file', async ({ page }) => {
   await upload(page, 'broken.xlsx', Buffer.from('504b0304aaaa', 'hex'))
   await expect(page.getByRole('alert')).toContainText('Could not open broken.xlsx')

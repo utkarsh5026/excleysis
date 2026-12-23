@@ -36,9 +36,9 @@ export function ColumnRail({ table, picks, onPick, onPickAll }: Props) {
                 </span>
                 <span className="rail-about">{c.summary.about}</span>
               </span>
-              <span className="bars" aria-hidden="true">
+              <span className={`bars ${c.kind}`} aria-hidden="true">
                 {c.summary.bars.map((n, k) => (
-                  <i key={k} style={{ height: Math.max(2, (n / top) * 24) }} />
+                  <i key={k} style={{ height: Math.max(2, (n / top) * 24), background: c.kind === 'text' ? `var(--c${k})` : undefined, animationDelay: `${k * 35}ms` }} />
                 ))}
               </span>
             </button>
