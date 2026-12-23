@@ -31,6 +31,7 @@ Open a spreadsheet, highlight the columns and rows you need, and take them out i
 - **Light or dark**: the page follows your device's setting. The sun or moon button at the top switches between Light, Dark and Match system, and remembers your pick.
 - **What's new**: the star button at the top lists recent features, with a dot when there is one you have not seen.
 - **Install** it from the browser's address bar or menu to use it like any other app.
+- **Keep a copy without installing**: [download Excleysis as one file](https://utkarsh5026.github.io/excleysis/excleysis.html) (use the link on the start page, or right-click this one and choose Save link as), then double-click it. It opens in your browser, needs no internet, and can be passed on by USB stick, shared drive or email. It does not update itself, so download it again for new features. Settings and recipes are kept separately from the site's.
 - **Offline**: after the first visit the site opens without a connection.
 - **Open with Excleysis**: once installed with Chrome or Edge on a computer, it appears under "Open with" for Excel, OpenDocument, CSV and TSV files. Each file opens in its own window.
 
@@ -46,7 +47,7 @@ npm run dev
 | `npm run lint` | Looks for likely bugs |
 | `npm run typecheck` | Checks types |
 | `npm test` | Unit tests |
-| `npm run build` | Writes the site to `dist/`, which any static host can serve |
+| `npm run build` | Writes the site to `dist/`, which any static host can serve, and the one-file copy to `dist/excleysis.html` |
 | `npm run e2e` | Tests the built site in a browser (first time: `npx playwright install chromium`) |
 
 ### Publishing
@@ -61,6 +62,7 @@ Dependabot proposes updates every Monday. It may not cover SheetJS (`xlsx`), whi
 |---|---|
 | `src/workbook.ts` | Reads and writes spreadsheet files with SheetJS, and finds the header row |
 | `src/worker.ts`, `src/client.ts` | Run that work on a separate thread so the page stays responsive |
+| `vite.config.ts`, `src/startWorker.single.ts` | Build the site, then pack the same code, styles and font into `excleysis.html` |
 | `src/table.ts` | The table in memory: filtering, sorting, extracting |
 | `src/convert.ts` | Turns a selection into each output format |
 | `src/highlight.ts`, `src/Code.tsx` | Color the converted text in previews |
@@ -81,7 +83,7 @@ Dependabot proposes updates every Monday. It may not cover SheetJS (`xlsx`), whi
 | `public/manifest.webmanifest` | Name, icons and file types for the installed app |
 | `public/sw.js` | Service worker that saves the site for offline use; `vite.config.ts` fills in its file list at build time. It does not run under `npm run dev` |
 
-The built page has a content security policy that blocks network requests from its scripts (`connect-src 'none'`). The service worker is outside that policy because it has to download the site, but it requests only the site's own files and is never given a spreadsheet.
+The built page has a content security policy that blocks network requests from its scripts (`connect-src 'none'`). The service worker is outside that policy because it has to download the site, but it requests only the site's own files and is never given a spreadsheet. The one-file copy has the same block and no service worker.
 
 ## Known limits
 

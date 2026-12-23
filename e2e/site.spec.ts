@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { pathToFileURL } from 'node:url'
 import { expect, test as base, type Page } from '@playwright/test'
 import * as XLSX from 'xlsx'
 
@@ -400,7 +401,7 @@ for (const [theme, system] of [['light', 'dark'], ['dark', 'light']] as const) {
     await page.evaluate((t) => localStorage.setItem('excleysis-theme', t), theme)
     await page.reload()
     expect(await background(page)).toBe(theme === 'dark' ? DARK_BG : LIGHT_BG)
-    expect(await page.evaluate(lowContrast, ['.welcome h1', '.welcome p', '.welcome .quiet', '.solid.big', '.outline.big'])).toEqual([])
+    expect(await page.evaluate(lowContrast, ['.welcome h1', '.welcome p', '.welcome .quiet', '.welcome .quiet a', '.solid.big', '.outline.big'])).toEqual([])
 
     await button(page, 'Try sample data').click()
     await pickColumn(page, 'Region')
@@ -548,6 +549,34 @@ test('opens and reads files offline', async ({ page, context }) => {
   await upload(page, 'report.xlsx', workbook())
   await expect(page.getByRole('cell', { name: '$1,200.50' })).toBeVisible()
   expect(await page.evaluate(() => document.fonts.check('16px "IBM Plex Sans Variable"'))).toBe(true)
+})
+
+test('downloads as one file that works when opened from disk', async ({ page, context }, info) => {
+  const link = page.getByRole('link', { name: 'Download it as one file' })
+  const downloading = page.waitForEvent('download')
+  await link.click()
+  const download = await downloading
+  expect(download.suggestedFilename()).toBe('Excleysis.html')
+  // Alone in a folder with no connection, so anything it still needs from the site would be missing.
+  const path = info.outputPath('Excleysis.html')
+  await download.saveAs(path)
+  await context.setOffline(true)
+  const requests: string[] = []
+  page.on('request', (r) => /^(data|blob):/.test(r.url()) || requests.push(r.url()))
+  const url = pathToFileURL(path).href
+  await page.goto(url)
+  await expect(link).toBeHidden()
+
+  await upload(page, 'report.xlsx', workbook())
+  await expect(page.getByRole('cell', { name: '$1,200.50' })).toBeVisible()
+  expect(await page.evaluate(() => document.fonts.check('16px "IBM Plex Sans Variable"'))).toBe(true)
+  await button(page, 'Convert').click()
+  await button(page, 'Excel').click()
+  const exporting = page.waitForEvent('download')
+  await button(page, 'Download .xlsx').click()
+  const book = XLSX.read(await readFile(await (await exporting).path()))
+  expect(XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]])).toHaveLength(3)
+  expect(requests).toEqual([url])
 })
 
 test('has a manifest the browser accepts', async ({ page, context }) => {
