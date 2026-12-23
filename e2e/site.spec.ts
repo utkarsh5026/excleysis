@@ -77,6 +77,42 @@ test('opens a real workbook and exports Excel', async ({ page }) => {
   await expect(page.getByRole('cell', { name: 'First' })).toBeVisible()
 })
 
+test('flips a wide sheet so it reads top to bottom', async ({ page }) => {
+  const names = Array.from({ length: 60 }, (_, i) => `Field ${i + 1}`)
+  const lines = [names, ...Array.from({ length: 300 }, (_, r) => names.map((_name, c) => `r${r + 1}c${c + 1}`))]
+  await upload(page, 'wide.csv', Buffer.from(lines.map((l) => l.join(',')).join('\n')))
+  await button(page, 'Flip').click()
+  const sheet = page.getByRole('table', { name: 'Sheet, flipped' })
+  const box = async (role: 'cell' | 'rowheader', name: string | RegExp) => (await sheet.getByRole(role, { name, exact: true }).boundingBox())!
+  const name = await box('rowheader', /^Field 1 /)
+  const first = await box('cell', 'r1c1')
+  const below = await box('cell', 'r1c2')
+  const beside = await box('cell', 'r2c1')
+  expect([first.y, below.x, beside.y]).toEqual([name.y, first.x, first.y])
+  expect(below.y).toBeGreaterThan(first.y)
+  expect(beside.x).toBeGreaterThan(first.x)
+
+  // Picking a column from the list scrolls down to it, and the far end of the rows can be reached.
+  await pickColumn(page, 'Field 60')
+  await expect(sheet.getByRole('cell', { name: 'r1c60', exact: true })).toBeInViewport()
+  await sheet.evaluate((el) => (el.scrollLeft = el.scrollWidth))
+  await expect(sheet.getByRole('cell', { name: 'r300c60', exact: true })).toBeInViewport({ ratio: 1 })
+  await expect(sheet.getByRole('rowheader', { name: /^Field 60 / })).toBeInViewport({ ratio: 1 })
+
+  // The menu fits on screen even from the lowest name.
+  await button(page, 'Sort and filter Field 60').click()
+  await expect(button(page, 'Look it up elsewhere')).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('Escape')
+
+  await button(page, 'Pick row 300').click()
+  await expect(selection(page)).toContainText('1 column, 1 row')
+  await sheet.getByRole('button', { name: 'r300c60', exact: true }).click()
+  await expect(page.locator('.count')).toHaveText('1 of 300 rows')
+  await button(page, 'Flip').click()
+  await expect(page.getByRole('table', { name: 'Sheet', exact: true })).toBeVisible()
+  await expect(selection(page)).toContainText('1 column, 1 row')
+})
+
 test('explains a broken file', async ({ page }) => {
   await upload(page, 'broken.xlsx', Buffer.from('504b0304aaaa', 'hex'))
   await expect(page.getByRole('alert')).toContainText('Could not open broken.xlsx')
@@ -169,6 +205,9 @@ for (const [theme, system] of [['light', 'dark'], ['dark', 'light']] as const) {
     await button(page, 'Pick row 3').click()
     const sheet = ['.top h1', '.tab.on button', '.count', '.chip', '.rail-name', '.rail-about', '.head-name', '.head.picked .head-name', '.cell', '.cell.picked', '.row.picked .gutter', '.bar strong', '.bar-text span', '.bar .outline', '.bar .solid']
     expect(await page.evaluate(lowContrast, sheet)).toEqual([])
+
+    await button(page, 'Flip').click()
+    expect(await page.evaluate(lowContrast, ['.flipped .corner', '.record button', '.record.picked button', '.flipped .head-name', '.flipped .head.picked .head-name', '.flipped .cell', '.flipped .cell.picked', '.flipped .cell.both'])).toEqual([])
 
     await button(page, 'Sort and filter Region').click()
     expect(await page.evaluate(lowContrast, ['.menu .segments button', '.menu-list span', '.menu-list small'])).toEqual([])

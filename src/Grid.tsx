@@ -1,13 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { Icon } from './Icon'
+import { usePort, windowOf } from './scroll'
 import { textAt, type Table, type View } from './table'
 
-const HEAD = 42
+export const HEAD = 42
 const GUTTER = 64
-// Browsers cap an element's height, so past this the scrollbar covers more rows per pixel instead.
-const MAX_HEIGHT = 15_000_000
 
-interface Props {
+export interface GridProps {
   table: Table
   rows: number[]
   cols: number[]
@@ -21,22 +20,9 @@ interface Props {
   onKeep: (col: number, text: string) => void
 }
 
-export function Grid({ table, rows, cols, view, rowHeight, reveal, onPickColumn, onPickRow, onMenu, onKeep }: Props) {
+export function Grid({ table, rows, cols, view, rowHeight, reveal, onPickColumn, onPickRow, onMenu, onKeep }: GridProps) {
   const box = useRef<HTMLDivElement>(null)
-  const [port, setPort] = useState({ top: 0, left: 0, width: 1200, height: 800 })
-
-  useLayoutEffect(() => {
-    const el = box.current!
-    const read = () => setPort({ top: el.scrollTop, left: el.scrollLeft, width: el.clientWidth, height: el.clientHeight })
-    read()
-    const watcher = new ResizeObserver(read)
-    watcher.observe(el)
-    el.addEventListener('scroll', read, { passive: true })
-    return () => {
-      watcher.disconnect()
-      el.removeEventListener('scroll', read)
-    }
-  }, [])
+  const port = usePort(box)
 
   // Results changed, so the old scroll position no longer points at anything meaningful.
   useEffect(() => {
@@ -64,13 +50,7 @@ export function Grid({ table, rows, cols, view, rowHeight, reveal, onPickColumn,
   }, [reveal])
 
   // Only the cells on screen exist in the page. That is what keeps a huge sheet smooth.
-  const bodyHeight = Math.max(rowHeight, port.height - HEAD)
-  const real = rows.length * rowHeight
-  const height = Math.min(real, MAX_HEIGHT)
-  const scale = height > bodyHeight ? Math.max(0, real - bodyHeight) / (height - bodyHeight) : 1
-  const offset = Math.min(port.top * scale, Math.max(0, real - bodyHeight))
-  const first = Math.max(0, Math.floor(offset / rowHeight) - 4)
-  const last = Math.min(rows.length, Math.ceil((offset + bodyHeight) / rowHeight) + 4)
+  const down = windowOf(rows.length, rowHeight, port.height - HEAD, port.top)
   const shown = cols.map((c, i) => ({ c, left: lefts[i], width: lefts[i + 1] - lefts[i] })).filter(({ left, width }) => left + width > port.left && left < port.left + port.width)
 
   const picked = useMemo(() => new Set(view.picks), [view.picks])
@@ -99,12 +79,12 @@ export function Grid({ table, rows, cols, view, rowHeight, reveal, onPickColumn,
           )
         })}
       </div>
-      <div style={{ position: 'relative', height, width: total }}>
-        {rows.slice(first, last).map((r, k) => {
-          const i = first + k
+      <div style={{ position: 'relative', height: down.length, width: total }}>
+        {rows.slice(down.first, down.last).map((r, k) => {
+          const i = down.first + k
           const on = pickedRows.has(r)
           return (
-            <div key={r} role="row" aria-rowindex={i + 2} className={`row ${on ? 'picked' : ''}`} style={{ top: port.top + i * rowHeight - offset, height: rowHeight, width: total }}>
+            <div key={r} role="row" aria-rowindex={i + 2} className={`row ${on ? 'picked' : ''}`} style={{ top: down.at(i), height: rowHeight, width: total }}>
               <button className="gutter" style={{ width: GUTTER }} aria-pressed={on} aria-label={`Pick row ${r + 1}`} title="Pick this row. Hold Shift to pick a range." onClick={(e) => onPickRow(i, e.shiftKey)}>
                 {(r + 1).toLocaleString('en-US')}
               </button>
