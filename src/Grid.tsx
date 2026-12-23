@@ -7,6 +7,7 @@ import { useKeepPlace, usePort, windowOf } from './scroll'
 import { layoutOf, type Settings } from './settings'
 import { isNegative, textAt, type Column, type Table, type View } from './table'
 import { fitWidth, layOut, type Widths } from './widths'
+import { isProse, MOST_LINES, useRowSizes } from './wrap'
 
 export const HEAD = 42
 const GUTTER = 64
@@ -14,11 +15,14 @@ const GUTTER = 64
 const MOST_FROZEN = 0.65
 
 /** Classes and text size shared by both ways of drawing the sheet. */
-export const gridLook = (settings: Settings) => ({
-  className: `grid lines-${settings.gridlines} ${settings.stripes ? 'striped' : ''}`,
-  style: { fontSize: layoutOf(settings).font, '--lines': settings.lines } as CSSProperties,
-})
-export const cellLook = (settings: Settings, column: Column, row: number) => `${settings.lines !== '1' && column.kind === 'text' ? 'wrap' : ''} ${settings.negatives && isNegative(column, row) ? 'negative' : ''}`
+export const gridLook = (settings: Settings) => {
+  const { font, lineHeight, padding, fit } = layoutOf(settings)
+  return {
+    className: `grid lines-${settings.gridlines} ${settings.stripes ? 'striped' : ''} ${fit ? 'fit' : ''}`,
+    style: { fontSize: font, '--lines': fit ? MOST_LINES : settings.lines, '--line-height': `${lineHeight}px`, '--above': `${Math.floor(padding / 2)}px` } as CSSProperties,
+  }
+}
+export const cellLook = (settings: Settings, column: Column, row: number) => `${settings.lines !== '1' && isProse(column, textAt(column, row)) ? 'wrap' : ''} ${settings.negatives && isNegative(column, row) ? 'negative' : ''}`
 
 export interface GridProps {
   table: Table
@@ -42,7 +46,7 @@ export interface GridProps {
 export function Grid({ table, rows, cols, view, settings, widths, reveal, onPickColumn, onPickRow, onMenu, onKeep, onOpen, onResize, onMove }: GridProps) {
   const box = useRef<HTMLDivElement>(null)
   const port = usePort(box)
-  const { rowHeight, widthScale, freeze } = useMemo(() => layoutOf(settings), [settings])
+  const { font, lineHeight, rowHeight, fit: fitted, widthScale, freeze } = useMemo(() => layoutOf(settings), [settings])
 
   // Results changed, so the old scroll position no longer points at anything meaningful.
   useEffect(() => {
@@ -51,10 +55,15 @@ export function Grid({ table, rows, cols, view, settings, widths, reveal, onPick
 
   // Kept here until the drag ends, so only the grid is drawn again on every move.
   const [drag, setDrag] = useState<Widths | null>(null)
-  const lefts = useMemo(() => {
+  const settled = useMemo(() => {
     const columns = cols.map((c) => ({ name: table.columns[c].name, width: table.columns[c].width * widthScale }))
-    return layOut(columns, { ...widths, ...drag }, GUTTER, port.width)
-  }, [table, cols, port.width, widths, drag, widthScale])
+    return layOut(columns, widths, GUTTER, port.width)
+  }, [table, cols, port.width, widths, widthScale])
+  const lefts = useMemo(() => {
+    if (!drag) return settled
+    const columns = cols.map((c, i) => ({ name: table.columns[c].name, width: settled[i + 1] - settled[i] }))
+    return layOut(columns, drag, GUTTER, 0)
+  }, [table, cols, settled, drag])
 
   let frozen = Math.min(freeze, cols.length)
   while (frozen && lefts[frozen] > port.width * MOST_FROZEN) frozen--
@@ -87,8 +96,10 @@ export function Grid({ table, rows, cols, view, settings, widths, reveal, onPick
   }, [reveal])
 
   // Only the cells on screen exist in the page. That is what keeps a huge sheet smooth.
-  const down = windowOf(rows.length, rowHeight, port.height - HEAD, port.top)
-  useKeepPlace(box, rowHeight, down.length, port.top)
+  // Rows take their new heights when a drag ends, so they do not jump about during it.
+  const sizes = useRowSizes({ table, rows, cols, widths: cols.map((_c, i) => settled[i + 1] - settled[i]), font, lineHeight, rowHeight, fit: fitted })
+  const down = windowOf(rows.length, sizes, port.height - HEAD, port.top)
+  useKeepPlace(box, sizes, down)
   const placed = cols.map((c, i) => ({ c, left: lefts[i], width: lefts[i + 1] - lefts[i] }))
   const still = placed.slice(0, frozen)
   const shown = placed.slice(frozen).filter(({ left, width }) => left + width > port.left + side && left < port.left + port.width)
@@ -154,7 +165,7 @@ export function Grid({ table, rows, cols, view, settings, widths, reveal, onPick
           const i = down.first + k
           const on = pickedRows.has(r)
           return (
-            <div key={r} role="row" aria-rowindex={i + 2} className={`row ${i % 2 ? 'odd' : ''} ${on ? 'picked' : ''}`} style={{ top: down.at(i), height: rowHeight, width: total }}>
+            <div key={r} role="row" aria-rowindex={i + 2} className={`row ${i % 2 ? 'odd' : ''} ${on ? 'picked' : ''}`} style={{ top: down.at(i), height: down.sizeOf(i), width: total }}>
               {pinned(
                 <>
                   <button className="gutter" style={{ width: GUTTER }} aria-pressed={on} aria-label={`Pick row ${r + 1}`} data-tip="Pick this row. Hold Shift to pick a range." onClick={(e) => onPickRow(i, e.shiftKey)}>

@@ -14,6 +14,7 @@ Open a spreadsheet, highlight the columns and rows you need, and take them out i
 - **Read long text** by resting the pointer on a cell that is cut off, or click it to open the full text, copy it, or keep only the rows that match.
 - **Change a column's width** by dragging the edge beside its name, or double-click the edge to fit the text. With the keyboard, tab to the edge and use the left and right arrow keys, or Enter to fit. **Reset widths** puts every column back.
 - **Reorder columns** by dragging their names, or with **Move left** and **Move right** in the menu beside a name (the way to do it on a touch screen). Copy, Convert and Pull out follow the order you see. **Reset order** puts them back.
+- **Wrap text** to read long cells right in the sheet. Each row grows to fit its own text, up to 20 lines; **Settings** can limit it to 2, 3 or 4.
 - **Filter** by clicking any text value that fits its cell, or use the arrow beside a column name to sort and filter.
 - **Flip** a very wide sheet to read it top to bottom: column names run down the left and each row becomes a column. Only the view changes, so picking, filtering and exporting work as before.
 - **Settings** change how the sheet looks: row spacing, column width, text size, wrapped text, gridlines, frozen first columns, shaded rows and red negative numbers. They are remembered in your browser and never change your data or exports.
@@ -72,6 +73,7 @@ Dependabot proposes updates every Monday. It may not cover SheetJS (`xlsx`), whi
 | `src/settings.ts`, `src/SettingsPanel.tsx` | The display settings, the sizes they add up to, and the panel that changes them |
 | `src/Tip.tsx`, `src/CellReader.tsx` | The hover card used across the page, and the box that opens a long cell to read |
 | `src/news.ts`, `src/WhatsNew.tsx` | The list of new features and the panel that shows it. Add an entry with every change people would notice |
+| `src/wrap.ts` | Works out how many lines each text takes, so rows can grow to fit |
 | `src/scroll.ts` | Works out which cells are on screen, so only those are drawn |
 | `src/styles.css`, `src/theme.ts`, `public/theme.js` | Colors live in CSS variables with a light and a dark set; `theme.js` applies a saved pick before the page draws |
 | `public/manifest.webmanifest` | Name, icons and file types for the installed app |

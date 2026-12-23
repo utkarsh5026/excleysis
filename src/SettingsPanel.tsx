@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { usePopup } from './popup'
 import { CHOICES, defaults, type ChoiceKey, type Settings } from './settings'
+import { MOST_LINES } from './wrap'
 
 interface Props {
   settings: Settings
@@ -41,7 +42,7 @@ export function SettingsPanel({ settings, anchor, flipped, onChange, onClose }: 
       {choice('spacing')}
       {choice('widths', flipped ? undefined : 'To resize one column, drag the right edge of its name. Double-click the edge to fit the text.')}
       {choice('size')}
-      {choice('lines', 'Long text wraps onto the extra lines.')}
+      {choice('lines', `Long text wraps onto the extra lines. All makes each row as tall as its text, up to ${MOST_LINES} lines.`)}
       {choice('gridlines')}
       {choice('freeze', flipped ? 'Not used while the sheet is flipped.' : 'They stay in view as you scroll sideways, if they leave room for the rest.', flipped)}
       {check('stripes', 'Shade every other row')}

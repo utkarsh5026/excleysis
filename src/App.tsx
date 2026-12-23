@@ -398,6 +398,9 @@ function Sheet({ fileName, tab, sheets, busy, settings, onSettings, onChange, on
           <button className="plain" aria-pressed={flipped} data-tip="Show column names down the side and each row as a column. Easier to read when a sheet is very wide." onClick={() => onChange({ flipped: !flipped })}>
             Flip
           </button>
+          <button className="plain" aria-pressed={settings.lines !== '1'} data-tip="Show long text in full, on as many lines as it needs, instead of cutting it off" onClick={() => onSettings({ ...settings, lines: settings.lines === '1' ? 'all' : '1' })}>
+            Wrap text
+          </button>
           <button
             className="plain"
             aria-haspopup="dialog"

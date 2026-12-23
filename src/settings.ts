@@ -3,7 +3,7 @@ export const CHOICES = {
   spacing: { label: 'Row spacing', options: { tight: 'Tight', normal: 'Normal', roomy: 'Roomy', extra: 'Extra' } },
   widths: { label: 'Column width', options: { narrow: 'Narrow', normal: 'Normal', wide: 'Wide' } },
   size: { label: 'Text size', options: { small: 'Small', normal: 'Normal', large: 'Large' } },
-  lines: { label: 'Lines of text in a cell', options: { '1': '1', '2': '2', '3': '3', '4': '4' } },
+  lines: { label: 'Lines of text in a cell', options: { '1': '1', '2': '2', '3': '3', '4': '4', all: 'All' } },
   gridlines: { label: 'Gridlines', options: { none: 'None', rows: 'Rows', all: 'All' } },
   freeze: { label: 'Freeze first columns', options: { '0': 'None', '1': '1', '2': '2', '3': '3' } },
 } as const
@@ -61,11 +61,16 @@ const WIDTH = { narrow: 0.7, normal: 1, wide: 1.5 }
 /** The sizes in pixels that the settings add up to. */
 export function layoutOf(s: Settings) {
   const font = FONT[s.size]
-  const lines = Number(s.lines)
+  const fit = s.lines === 'all'
+  const lines = fit ? 1 : Number(s.lines)
+  const lineHeight = Math.round(font * 1.45)
   return {
     font,
-    lines,
-    rowHeight: Math.round(font * 1.45) * lines + PADDING[s.spacing],
+    lineHeight,
+    padding: PADDING[s.spacing],
+    /** Each row is as tall as its own text needs, and `rowHeight` is the height of one with a single line. */
+    fit,
+    rowHeight: lineHeight * lines + PADDING[s.spacing],
     /** Column widths are worked out for normal text, so they grow and shrink with it. */
     textScale: font / FONT.normal,
     widthScale: (WIDTH[s.widths] * font) / FONT.normal,

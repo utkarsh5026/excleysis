@@ -21,4 +21,12 @@ describe('windowOf', () => {
     expect(end.last).toBe(count)
     expect(end.at(count)).toBeCloseTo(end.length, 3)
   })
+
+  it('places items of different sizes, and finds its way back to one', () => {
+    const starts = Float64Array.from({ length: 101 }, (_, i) => i * 40 + Math.floor(i / 2) * 60)
+    const w = windowOf(100, starts, 400, 3520)
+    expect([w.length, w.first, w.last, w.at(50), w.sizeOf(50), w.sizeOf(51)]).toEqual([7000, 46, 60, 3500, 40, 100])
+    expect([w.place, w.scrollTo(w.place), w.scrollTo(51.5)]).toEqual([50.5, 3520, 3590])
+    expect(windowOf(0, new Float64Array(1), 400, 0)).toMatchObject({ length: 0, first: 0, last: 0 })
+  })
 })
