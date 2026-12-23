@@ -689,6 +689,50 @@ test('changes how the sheet looks and remembers it', async ({ page }) => {
   await expect(cell('r101c30')).toBeInViewport()
 })
 
+test('wraps text so long cells can be read without opening them', async ({ page }) => {
+  const long = 'A note that needs a few lines before all of it can be read. '.repeat(6).trim()
+  const rows = Array.from({ length: 300 }, (_, r) => [`id${r + 1}`, r % 2 ? 'Short' : long, r === 2 ? '"First line\nSecond line"' : 'x'])
+  await upload(page, 'notes.csv', Buffer.from([['Id', 'Note', 'Other'], ...rows].map((l) => l.join(',')).join('\n')))
+  const cell = (name: string) => page.getByRole('cell', { name, exact: true })
+  const height = async (name: string) => (await cell(name).boundingBox())!.height
+  const hidden = () => page.locator('.cell button').evaluateAll((all) => all.filter((el) => el.scrollHeight > el.clientHeight + 4 || el.parentElement!.scrollHeight > el.parentElement!.clientHeight + 4).length)
+  const plain = await height('id1')
+
+  await button(page, 'Wrap text').click()
+  await expect(button(page, 'Wrap text')).toHaveAttribute('aria-pressed', 'true')
+  expect(await height('id1')).toBeGreaterThan(plain * 2)
+  expect(await height('id2')).toBe(plain)
+  expect(await hidden()).toBe(0)
+
+  // Making the column wider makes the row shorter.
+  const tall = await height('id1')
+  const edge = (await page.getByRole('separator', { name: 'Note' }).boundingBox())!
+  await page.mouse.move(edge.x + edge.width / 2, edge.y + 10)
+  await page.mouse.down()
+  await page.mouse.move(edge.x + 400, edge.y + 10, { steps: 3 })
+  await page.mouse.up()
+  expect(await height('id1')).toBeLessThan(tall)
+  expect(await hidden()).toBe(0)
+
+  // The last row can be reached, and the same rows stay on screen when wrapping is turned off and on.
+  const sheet = page.getByRole('table', { name: 'Sheet' })
+  await sheet.evaluate((el) => (el.scrollTop = el.scrollHeight))
+  await expect(cell('id300')).toBeInViewport({ ratio: 1 })
+  await sheet.evaluate((el) => (el.scrollTop = el.scrollHeight / 2))
+  await expect(cell('id152')).toBeInViewport()
+  await button(page, 'Wrap text').click()
+  await expect(cell('id152')).toBeInViewport()
+  await button(page, 'Wrap text').click()
+  await expect(cell('id152')).toBeInViewport()
+
+  await button(page, 'Flip').click()
+  expect(await hidden()).toBe(0)
+
+  // Text shown in full filters when pressed, line breaks and all.
+  await cell('First line Second line').getByRole('button').click()
+  await expect(page.getByText('1 of 300 rows')).toBeVisible()
+})
+
 test('moves a column in among the frozen ones while scrolled', async ({ page }) => {
   const names = Array.from({ length: 30 }, (_, i) => `F${i + 1}`)
   await upload(page, 'order.csv', Buffer.from([names, names.map((n) => `${n} value`)].map((l) => l.join(',')).join('\n')))

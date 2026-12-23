@@ -5,12 +5,13 @@ import { Icon } from './Icon'
 import { useKeepPlace, usePort, windowOf } from './scroll'
 import { layoutOf } from './settings'
 import { textAt } from './table'
+import { useRowSizes } from './wrap'
 
 /** The sheet turned on its side: column names run down the left, and each row of the sheet is a column. */
 export function FlippedGrid({ table, rows, cols, view, settings, reveal, onPickColumn, onPickRow, onMenu, onKeep, onOpen }: GridProps) {
   const box = useRef<HTMLDivElement>(null)
   const port = usePort(box)
-  const { rowHeight, textScale, widthScale } = useMemo(() => layoutOf(settings), [settings])
+  const { font, lineHeight, rowHeight, fit, textScale, widthScale } = useMemo(() => layoutOf(settings), [settings])
 
   useEffect(() => {
     box.current!.scrollLeft = 0
@@ -32,8 +33,9 @@ export function FlippedGrid({ table, rows, cols, view, settings, reveal, onPickC
   const width = Math.max(natural, Math.min(640, Math.floor(room / (rows.length || 1))))
 
   const across = windowOf(rows.length, width, room, port.left)
-  const down = windowOf(cols.length, rowHeight, port.height - HEAD, port.top)
-  useKeepPlace(box, rowHeight, down.length, port.top)
+  const sizes = useRowSizes({ table, rows, cols, widths: cols.map(() => width), font, lineHeight, rowHeight, fit, flipped: true })
+  const down = windowOf(cols.length, sizes, port.height - HEAD, port.top)
+  useKeepPlace(box, sizes, down)
   const shown = rows.slice(across.first, across.last).map((r, k) => ({ r, i: across.first + k, left: side + across.at(across.first + k) }))
   const total = side + across.length
 
@@ -42,10 +44,11 @@ export function FlippedGrid({ table, rows, cols, view, settings, reveal, onPickC
     const el = box.current!
     const i = cols.indexOf(reveal.col)
     if (i < 0) return
-    const top = i * rowHeight
+    const top = down.scrollTo(i)
+    const height = down.sizeOf(i)
     const space = el.clientHeight - HEAD
     if (top < el.scrollTop) el.scrollTop = top
-    else if (top + rowHeight > el.scrollTop + space) el.scrollTop = top + rowHeight - space
+    else if (top + height > el.scrollTop + space) el.scrollTop = Math.min(top, top + height - space)
     // Only a new request scrolls; a resize must not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reveal])
@@ -80,7 +83,7 @@ export function FlippedGrid({ table, rows, cols, view, settings, reveal, onPickC
           const on = picked.has(c)
           const sorted = view.sort?.col === c ? (view.sort.desc ? 'descending' : 'ascending') : undefined
           return (
-            <div key={c} role="row" aria-rowindex={i + 2} className={`row ${i % 2 ? 'odd' : ''}`} style={{ top: down.at(i), height: rowHeight, width: total }}>
+            <div key={c} role="row" aria-rowindex={i + 2} className={`row ${i % 2 ? 'odd' : ''}`} style={{ top: down.at(i), height: down.sizeOf(i), width: total }}>
               <div role="rowheader" aria-sort={sorted} className={`head ${on ? 'picked' : ''}`} style={{ width: side }}>
                 <button className="head-name" aria-pressed={on} data-full="" onClick={() => onPickColumn(c)}>
                   {column.name}

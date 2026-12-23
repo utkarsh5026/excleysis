@@ -1,5 +1,6 @@
 import { isClipped } from './popup'
 import type { Column } from './table'
+import { isProse } from './wrap'
 
 /** A cell the reader has opened, and where it is on screen. */
 export interface OpenCell {
@@ -19,8 +20,7 @@ interface Props {
 export function CellText({ column, text, onKeep, onOpen }: Props) {
   if (!text) return null
   const filters = column.kind === 'text'
-  // Number and date columns can still hold the odd long note.
-  if (!filters && text.length <= 30) return <span>{text}</span>
+  if (!isProse(column, text)) return <span>{text}</span>
   return (
     <button
       data-tip={filters ? `Keep only rows where ${column.name} is ${text}` : undefined}

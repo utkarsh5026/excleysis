@@ -295,6 +295,11 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 .cell.number { justify-content: flex-end; }
 .cell button, .cell span { overflow: hidden; text-overflow: ellipsis; text-align: left; }
 .cell.wrap button { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); white-space: pre-line; overflow-wrap: anywhere; }
+/* Rows as tall as their text: everything starts level with the first line. */
+.fit .row .cell, .fit .row .head-name, .fit .gutter { display: flex; align-items: flex-start; padding-top: var(--above); line-height: var(--line-height); }
+.fit .gutter { justify-content: flex-end; }
+.fit .row .head { align-items: flex-start; }
+.fit .row .head-menu { margin-top: 3px; }
 .cell.negative { color: var(--error); }
 .cell button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
