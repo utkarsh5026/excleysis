@@ -13,6 +13,7 @@ export interface NewsItem {
 
 /** What people can do now that they could not before, newest first. Add to the top with every change they would notice. */
 export const NEWS: NewsItem[] = [
+  { id: 'side-by-side', date: '2026-12-23', title: 'See several files at once', text: 'Open or drop a few files together and they appear side by side, up to four at a time. Opening another file now keeps the ones you have, and the Side by side button shows them together.' },
   { id: 'wrap-text', date: '2026-12-23', title: 'Wrap text', text: 'Press Wrap text above the sheet to read long cells without opening them. Each row grows to fit its own text, up to 20 lines. Settings can limit it to fewer.' },
   { id: 'settings', date: '2026-12-23', title: 'Settings for the sheet', text: 'Press Settings above the sheet to change row spacing, column width, text size and gridlines, wrap long text, freeze the first columns, shade every other row, or show negative numbers in red. Tight rows is in there now.' },
   { id: 'column-order', date: '2026-12-23', title: 'Reorder columns', text: 'Drag a column by its name to move it, or use Move left and Move right in its menu. What you copy or convert follows the same order.' },

@@ -211,17 +211,34 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 
 .app { height: 100%; display: flex; flex-direction: column; }
 .top { display: flex; align-items: center; gap: 16px; padding: 8px 16px; background: var(--chrome); border-bottom: 1px solid var(--line); }
-.top h1 { font-size: 16px; font-weight: 700; max-width: 26%; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file { display: flex; flex: none; align-items: center; gap: 4px; }
+.file + .file { margin-left: 8px; padding-left: 12px; border-left: 1px solid var(--edge); }
+/* The name stays in sight while its own sheets scroll past. */
+.file-name { position: sticky; left: -2px; z-index: 1; display: flex; align-items: center; max-width: 240px; padding-right: 8px; background: var(--chrome); }
+.file-name .tab-close { flex: none; margin-left: 0; }
+.top h1 { font-size: 16px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .top nav { flex: 1; min-width: 0; display: flex; gap: 4px; overflow-x: auto; padding: 2px; }
 .top .outline { min-height: 36px; border-color: var(--edge); }
 .tab { display: flex; flex: none; align-items: center; border-radius: 8px; background: var(--wash); font-weight: 600; white-space: nowrap; }
 .tab > button:first-child { height: 36px; padding: 0 14px; }
 .tab-close { height: 36px; width: 30px; margin-left: -8px; display: grid; place-items: center; }
+.tab.shown { box-shadow: inset 0 0 0 2px var(--fill); }
 .tab.on { background: var(--fill); color: var(--on-fill); }
 .tab.on :focus-visible { outline-color: var(--mark); outline-offset: -3px; }
 
+.split-button { display: flex; flex: none; align-items: center; gap: 8px; }
+
+.panes { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); }
+/* Stacked panes keep a useful height, and the page scrolls to the rest. */
+.panes.split { grid-auto-rows: minmax(340px, 1fr); gap: 1px; background: var(--edge); overflow-y: auto; }
+.pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg); }
+.pane-head { display: flex; align-items: center; gap: 8px; padding-left: 16px; background: var(--panel); color: var(--soft); white-space: nowrap; }
+.pane.on .pane-head { background: var(--mark); color: var(--mark-ink); }
+.pane-head strong, .pane-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pane-head .tab-close { flex: none; margin-left: auto; }
+
 .sheet { flex: 1; min-height: 0; display: flex; }
-.sheet > main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+.sheet-main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
 .rail { width: 232px; flex: none; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--line); }
 .rail-top { padding: 10px 10px 4px; }
 .rail-top input { width: 100%; }
@@ -451,6 +468,15 @@ h3 { margin: 0; }
 .examples td:last-child span { background: var(--mark-soft); }
 .examples em { color: var(--soft); }
 
+/* Little width: a phone, or a sheet beside others. One row of buttons that scrolls sideways; stacked ones would cover the sheet. */
+.compact .bar { flex-wrap: nowrap; overflow-x: auto; }
+.compact .bar-text { flex: 0 0 130px; }
+.compact .bar button { flex: none; order: 2; }
+.compact .bar .solid { order: 1; }
+.compact .rail { position: absolute; z-index: 5; inset: 0 auto 0 0; box-shadow: 8px 0 24px var(--shadow); }
+.compact .sheet { position: relative; }
+.compact .rail + .sheet-main { padding-left: 232px; }
+
 @media (max-width: 1000px) {
   .welcome { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 40px; padding: 64px 20px 32px; }
 }
@@ -458,16 +484,13 @@ h3 { margin: 0; }
   .demo { font-size: 13px; }
   .top { gap: 4px; }
   .demo-sheet strong, .demo-sheet span { padding: 8px 9px; }
-  /* One row that scrolls sideways; stacked buttons would cover the sheet. */
-  .bar { flex-wrap: nowrap; overflow-x: auto; }
-  .bar-text { flex: 0 0 130px; }
-  .bar button { flex: none; order: 2; }
-  .bar .solid { order: 1; }
+  .file-name { max-width: 140px; }
+  /* With more than one sheet, the tabs get a row of their own under the buttons. */
+  .top:has(.split-button) { flex-wrap: wrap; }
+  .top:has(.split-button) nav { order: 1; flex-basis: 100%; }
+  .split-button { margin-right: auto; }
+  .panes.split { grid-auto-rows: minmax(480px, 1fr); }
   .fields.recipe-list { width: 100%; max-height: 150px; }
-  .rail { position: absolute; z-index: 5; inset: 0 auto 0 0; box-shadow: 8px 0 24px var(--shadow); }
-  .sheet { position: relative; }
-  .sheet > main { width: 100%; }
-  .rail + main { padding-left: 232px; }
   .header-row { display: none; }
   .convert > header { flex-wrap: wrap; gap: 8px; }
   .formats { order: 3; width: 100%; }
