@@ -137,6 +137,112 @@ test('flips a wide sheet so it reads top to bottom', async ({ page }) => {
   await expect(selection(page)).toContainText('1 column, 1 row')
 })
 
+test('changes column widths by dragging, double-clicking and keyboard', async ({ page }) => {
+  const long = 'A sentence that is much longer than the widest column a sheet starts with'
+  await upload(page, 'widths.csv', Buffer.from(`Id,Note,City\n1,${long},Oslo\n2,Short,Rome`))
+  const edge = (name: string) => page.getByRole('separator', { name: `Width of ${name}` })
+  const box = async (name: string) => (await page.getByRole('cell', { name, exact: true }).boundingBox())!
+  const drag = async (by: number) => {
+    const at = (await edge('Note').boundingBox())!
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(at.x + at.width / 2 + by, at.y + 200, { steps: 5 })
+  }
+  const [note, city] = [await box(long), await box('Oslo')]
+
+  await drag(-150)
+  expect((await box(long)).width).toBe(note.width - 150)
+  await page.keyboard.press('Escape')
+  expect((await box(long)).width).toBe(note.width)
+  await page.mouse.up()
+  await expect(button(page, 'Reset widths')).toBeHidden()
+
+  await drag(-150)
+  await page.mouse.up()
+  expect((await box(long)).width).toBe(note.width - 150)
+  // The next column moves over but keeps its size, and dragging does not pick or sort anything.
+  expect(await box('Oslo')).toEqual({ ...city, x: city.x - 150 })
+  await expect(selection(page)).toContainText('All columns, 2 rows')
+
+  // Widths outlast a flip.
+  await button(page, 'Flip').click()
+  await button(page, 'Flip').click()
+  expect((await box(long)).width).toBe(note.width - 150)
+
+  await edge('Note').dblclick()
+  const text = page.getByRole('cell', { name: long }).getByRole('button')
+  expect(await text.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  const fitted = (await box(long)).width
+  expect(fitted).toBeGreaterThan(note.width - 150)
+
+  await edge('Note').press('ArrowRight')
+  expect((await box(long)).width).toBe(fitted + 16)
+  await edge('Note').press('Enter')
+  expect((await box(long)).width).toBe(fitted)
+
+  await button(page, 'Reset widths').click()
+  expect(await box(long)).toEqual(note)
+  await expect(button(page, 'Reset widths')).toBeHidden()
+})
+
+test('reorders columns by dragging and from the menu', async ({ page }) => {
+  const names = Array.from({ length: 30 }, (_, i) => `F${i + 1}`)
+  await upload(page, 'order.csv', Buffer.from([names, names.map((n) => `${n} value`)].map((l) => l.join(',')).join('\n')))
+  const name = (n: string) => page.locator('.head-name').getByText(n, { exact: true })
+  const inRail = () => page.locator('.rail-name').allTextContents()
+  const grab = async (n: string) => {
+    const at = (await name(n).boundingBox())!
+    await page.mouse.move(at.x + 20, at.y + 20)
+    await page.mouse.down()
+    return at
+  }
+  const over = async (n: string) => {
+    const at = (await name(n).boundingBox())!
+    await page.mouse.move(at.x + 5, at.y + 20, { steps: 5 })
+  }
+
+  // Escape calls it off.
+  await grab('F4')
+  await over('F2')
+  await expect(page.locator('.drop-line')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.drop-line')).toBeHidden()
+  await page.mouse.up()
+  expect(await inRail()).toEqual(names)
+
+  await grab('F4')
+  await over('F2')
+  await page.mouse.up()
+  const moved = ['F1', 'F4', 'F2', 'F3', ...names.slice(4)]
+  expect(await inRail()).toEqual(moved)
+  // The drag does not highlight the column, but a plain click still does.
+  await expect(selection(page)).toContainText('All columns')
+  await button(page, 'Copy').click()
+  await expect(button(page, 'Copied')).toBeVisible()
+  expect((await page.evaluate(() => navigator.clipboard.readText())).split('\n')[0].split('\t')).toEqual(moved)
+  await name('F2').click()
+  await expect(selection(page)).toContainText('1 column')
+
+  // Holding a column at the side scrolls the sheet, right to the last column.
+  const start = await grab('F1')
+  await page.mouse.move(1270, start.y + 20, { steps: 5 })
+  await expect(name('F30')).toBeInViewport({ ratio: 1 })
+  await expect.poll(() => page.locator('.grid').evaluate((el) => el.scrollLeft + el.clientWidth >= el.scrollWidth - 1)).toBe(true)
+  await page.mouse.up()
+  expect(await inRail()).toEqual([...moved.slice(1), 'F1'])
+
+  await button(page, 'Sort and filter F1').click()
+  await expect(button(page, 'Move right')).toBeDisabled()
+  await button(page, 'Move left').click()
+  await button(page, 'Move left').click()
+  await page.keyboard.press('Escape')
+  expect((await inRail()).slice(-3)).toEqual(['F1', 'F29', 'F30'])
+
+  await button(page, 'Reset order').click()
+  expect(await inRail()).toEqual(names)
+  await expect(button(page, 'Reset order')).toBeHidden()
+})
+
 test('shows long text on hover and opens it on click', async ({ page }) => {
   const note = `First line of a note that is far too long for one cell.\n${'More detail. '.repeat(200)}The end.`
   await upload(page, 'notes.csv', Buffer.from(`Id,Note\n1,"${note}"\n2,Short\n3,Other`))

@@ -7,6 +7,12 @@ interface Props {
   col: number
   anchor: DOMRect
   view: View
+  /** Where the column stands among the `count` in view. */
+  place: number
+  count: number
+  flipped: boolean
+  /** Move to a gap between the columns in view, where 0 is before the first. */
+  onMove: (slot: number) => void
   onChange: (patch: Partial<View>) => void
   onClean: () => void
   onCalculate: () => void
@@ -16,7 +22,7 @@ interface Props {
 
 const LIMIT = 200
 
-export function ColumnMenu({ table, col, anchor, view, onChange, onClean, onCalculate, onLookUp, onClose }: Props) {
+export function ColumnMenu({ table, col, anchor, view, place, count, flipped, onMove, onChange, onClean, onCalculate, onLookUp, onClose }: Props) {
   const column = table.columns[col]
   const box = useRef<HTMLDivElement>(null)
   const [find, setFind] = useState('')
@@ -91,6 +97,14 @@ export function ColumnMenu({ table, col, anchor, view, onChange, onClean, onCalc
           ))}
         </div>
       )}
+      <div className="segments">
+        <button disabled={place < 1} onClick={() => onMove(place - 1)}>
+          {flipped ? 'Move up' : 'Move left'}
+        </button>
+        <button disabled={place < 0 || place >= count - 1} onClick={() => onMove(place + 2)}>
+          {flipped ? 'Move down' : 'Move right'}
+        </button>
+      </div>
       <button className="outline" onClick={onClean}>
         Clean this column
       </button>

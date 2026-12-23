@@ -12,12 +12,14 @@ import { Grid } from './Grid'
 import { HeroDemo } from './HeroDemo'
 import { Icon } from './Icon'
 import { LookupPanel, type Source } from './LookupPanel'
+import { arrange, moveColumn } from './order'
 import { RecipePanel } from './RecipePanel'
 import { sampleCsv } from './sample'
 import { SummaryPanel } from './SummaryPanel'
 import { ThemeButton } from './ThemeButton'
 import { describeNumbers, emptyView, extract, plural, serialToIso, toTsv, visibleRows, type Filter, type Table, type View } from './table'
 import { WhatsNewButton } from './WhatsNew'
+import type { Widths } from './widths'
 
 /** A change made to a sheet. `step` is null when a recipe cannot repeat it. */
 interface Done {
@@ -36,6 +38,9 @@ interface Tab {
   view: View
   /** Show column names down the side. Kept per tab, because only wide sheets need it. */
   flipped?: boolean
+  widths?: Widths
+  /** Column names in the order they were dragged into. */
+  order?: string[]
   /** Changes made so far, oldest first. */
   clean: Done[]
   /** Earlier states for Undo. Unchanged columns are shared between them, so they stay small. */
@@ -43,6 +48,8 @@ interface Tab {
 }
 
 const UNDO_LIMIT = 20
+const NO_WIDTHS: Widths = {}
+const NO_ORDER: string[] = []
 
 /** Chrome and Edge hand over files opened with the installed app this way. TypeScript has no types for it yet. */
 interface LaunchQueue {
@@ -256,7 +263,7 @@ interface SheetProps {
 }
 
 function Sheet({ fileName, tab, sheets, busy, onChange, onHeader, onPullOut }: SheetProps) {
-  const { table, view, flipped = false } = tab
+  const { table, view, flipped = false, widths = NO_WIDTHS, order = NO_ORDER } = tab
   const Layout = flipped ? FlippedGrid : Grid
   const [dense, setDense] = useState(false)
   const [rail, setRail] = useState(() => window.innerWidth > 760)
@@ -284,8 +291,12 @@ function Sheet({ fileName, tab, sheets, busy, onChange, onHeader, onPullOut }: S
   const query = useDeferredValue(view.query)
   const rows = useMemo(() => visibleRows(table, { ...emptyView, filters, sort, query }), [table, filters, sort, query])
 
-  const picks = useMemo(() => [...view.picks].sort((a, b) => a - b), [view.picks])
-  const all = useMemo(() => table.columns.map((_, i) => i), [table])
+  // Copy, Convert and Pull out follow the order on screen too.
+  const all = useMemo(() => arrange(table.columns, order), [table, order])
+  const picks = useMemo(() => {
+    const wanted = new Set(view.picks)
+    return all.filter((c) => wanted.has(c))
+  }, [all, view.picks])
   const cols = view.onlyPicks && picks.length ? picks : all
   // What Copy, Convert and Pull out act on: highlighted parts, or everything in view where nothing is highlighted.
   const outCols = picks.length ? picks : all
@@ -297,6 +308,10 @@ function Sheet({ fileName, tab, sheets, busy, onChange, onHeader, onPullOut }: S
   const facts = useMemo(() => picks.map((c) => describeNumbers(table, c, outRows)).filter((x) => x !== null), [table, picks, outRows])
 
   const pickColumn = (c: number) => set({ picks: view.picks.includes(c) ? view.picks.filter((x) => x !== c) : [...view.picks, c] })
+  const move = (col: number, slot: number) => {
+    const next = moveColumn(all, cols, col, slot)
+    if (next !== all) onChange({ order: next.map((c) => table.columns[c].name) })
+  }
   const pickRow = (index: number, range: boolean) => {
     const next = new Set(view.rowPicks)
     if (range) for (let i = Math.min(index, lastRow.current); i <= Math.min(rows.length - 1, Math.max(index, lastRow.current)); i++) next.add(rows[i])
@@ -328,6 +343,7 @@ function Sheet({ fileName, tab, sheets, busy, onChange, onHeader, onPullOut }: S
       {rail && (
         <ColumnRail
           table={table}
+          order={all}
           picks={view.picks}
           onPick={(c) => {
             pickColumn(c)
@@ -361,6 +377,16 @@ function Sheet({ fileName, tab, sheets, busy, onChange, onHeader, onPullOut }: S
               <input key={table.headerRow} type="number" min={0} defaultValue={table.headerRow} onBlur={(e) => e.target.value !== '' && Number(e.target.value) !== table.headerRow && onHeader(Math.max(0, Math.floor(Number(e.target.value))))} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
             </label>
           )}
+          {!flipped && table.columns.some((c) => Object.hasOwn(widths, c.name)) && (
+            <button className="plain" data-tip="Put every column back to its first width" onClick={() => onChange({ widths: NO_WIDTHS })}>
+              Reset widths
+            </button>
+          )}
+          {all.some((c, i) => c !== i) && (
+            <button className="plain" data-tip="Put the columns back in the order they came in" onClick={() => onChange({ order: NO_ORDER })}>
+              Reset order
+            </button>
+          )}
           <button className="plain" aria-pressed={flipped} data-tip="Show column names down the side and each row as a column. Easier to read when a sheet is very wide." onClick={() => onChange({ flipped: !flipped })}>
             Flip
           </button>
@@ -372,7 +398,7 @@ function Sheet({ fileName, tab, sheets, busy, onChange, onHeader, onPullOut }: S
           <p className="loading">This sheet has no rows.</p>
         ) : (
           <>
-            <Layout table={table} rows={rows} cols={cols} view={view} rowHeight={dense ? 27 : 37} reveal={reveal} onPickColumn={pickColumn} onPickRow={pickRow} onMenu={(col, anchor) => setMenu({ col, anchor })} onKeep={keep} onOpen={setReading} />
+            <Layout table={table} rows={rows} cols={cols} view={view} rowHeight={dense ? 27 : 37} widths={widths} reveal={reveal} onPickColumn={pickColumn} onPickRow={pickRow} onMenu={(col, anchor) => setMenu({ col, anchor })} onKeep={keep} onOpen={setReading} onResize={(c, width) => onChange({ widths: { ...widths, [table.columns[c].name]: width } })} onMove={move} />
             {!rows.length && (
               <p className="none">
                 Nothing matches.{' '}
@@ -426,6 +452,13 @@ function Sheet({ fileName, tab, sheets, busy, onChange, onHeader, onPullOut }: S
           col={menu.col}
           anchor={menu.anchor}
           view={view}
+          place={cols.indexOf(menu.col)}
+          count={cols.length}
+          flipped={flipped}
+          onMove={(slot) => {
+            move(menu.col, slot)
+            setReveal({ col: menu.col })
+          }}
           onChange={set}
           onClean={() => {
             setMenu(null)

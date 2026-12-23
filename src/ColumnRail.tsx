@@ -3,14 +3,16 @@ import type { Table } from './table'
 
 interface Props {
   table: Table
+  /** Column indexes in the order the sheet shows them. */
+  order: number[]
   picks: number[]
   onPick: (col: number) => void
   onPickAll: (cols: number[]) => void
 }
 
-export function ColumnRail({ table, picks, onPick, onPickAll }: Props) {
+export function ColumnRail({ table, order, picks, onPick, onPickAll }: Props) {
   const [find, setFind] = useState('')
-  const list = table.columns.map((c, i) => ({ c, i })).filter(({ c }) => c.name.toLowerCase().includes(find.trim().toLowerCase()))
+  const list = order.map((i) => ({ c: table.columns[i], i })).filter(({ c }) => c.name.toLowerCase().includes(find.trim().toLowerCase()))
   return (
     <aside className="rail" aria-label="Columns">
       <div className="rail-top">

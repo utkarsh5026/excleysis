@@ -270,6 +270,20 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 .head.picked, .head.picked .head-name:hover { background: var(--mark); }
 .head.picked, .rail-item.picked mark { animation: draw 0.28s ease-out; }
 .head.picked .head-menu.active { background: var(--mark-ink); color: var(--mark); }
+.edge { position: absolute; z-index: 1; top: 0; right: -6px; width: 11px; height: 100%; display: grid; place-items: center; cursor: col-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
+.edge::after { content: ''; width: 1px; height: 18px; background: var(--edge); }
+.edge:hover::after, .edge:active::after, .edge:focus-visible::after { width: 3px; height: 100%; background: var(--fill); }
+/* The last edge stays inside, or it would add empty space to scroll to. */
+.head:last-child .edge { right: 0; justify-items: end; }
+@media (pointer: coarse) { .edge { width: 23px; right: -12px; } }
+/* Dragging a column by its name. */
+.head-name { user-select: none; -webkit-user-select: none; }
+.moving, .moving * { cursor: grabbing; }
+.head.lifted > *, .cell.lifted > * { opacity: 0.4; }
+.drop-line { position: absolute; z-index: 1; top: 0; width: 3px; background: var(--fill); pointer-events: none; }
+.move-label { position: fixed; z-index: 3; top: 0; left: 0; max-width: 240px; padding: 6px 12px; border-radius: 8px; background: var(--fill); color: var(--on-fill); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 0 6px 18px var(--shadow); pointer-events: none; }
+/* Edges slide under the corner when the sheet is scrolled sideways. */
+.grid-head .corner { z-index: 2; }
 .row { position: absolute; left: 0; border-bottom: 1px solid var(--row-line); }
 .cell { position: absolute; top: 0; height: 100%; padding: 0 12px; display: flex; align-items: center; white-space: nowrap; overflow: hidden; }
 .cell.number { justify-content: flex-end; }
