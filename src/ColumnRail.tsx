@@ -31,7 +31,7 @@ export function ColumnRail({ table, picks, onPick, onPickAll }: Props) {
           return (
             <button key={i} className={`rail-item ${on ? 'picked' : ''}`} aria-pressed={on} onClick={() => onPick(i)}>
               <span className="rail-text">
-                <span className="rail-name">
+                <span className="rail-name" data-full="">
                   <mark>{c.name}</mark>
                 </span>
                 <span className="rail-about">{c.summary.about}</span>

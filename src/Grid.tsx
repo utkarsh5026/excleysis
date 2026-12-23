@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
+import { CellText, type OpenCell } from './CellText'
 import { Icon } from './Icon'
 import { usePort, windowOf } from './scroll'
 import { textAt, type Table, type View } from './table'
@@ -18,9 +19,10 @@ export interface GridProps {
   onPickRow: (index: number, range: boolean) => void
   onMenu: (col: number, anchor: DOMRect) => void
   onKeep: (col: number, text: string) => void
+  onOpen: (cell: OpenCell) => void
 }
 
-export function Grid({ table, rows, cols, view, rowHeight, reveal, onPickColumn, onPickRow, onMenu, onKeep }: GridProps) {
+export function Grid({ table, rows, cols, view, rowHeight, reveal, onPickColumn, onPickRow, onMenu, onKeep, onOpen }: GridProps) {
   const box = useRef<HTMLDivElement>(null)
   const port = usePort(box)
 
@@ -69,7 +71,7 @@ export function Grid({ table, rows, cols, view, rowHeight, reveal, onPickColumn,
           const sorted = view.sort?.col === c ? (view.sort.desc ? 'descending' : 'ascending') : undefined
           return (
             <div key={c} role="columnheader" aria-sort={sorted} className={`head ${column.kind} ${picked.has(c) ? 'picked' : ''}`} style={{ left, width }}>
-              <button className="head-name" aria-pressed={picked.has(c)} title={column.name} onClick={() => onPickColumn(c)}>
+              <button className="head-name" aria-pressed={picked.has(c)} data-full="" onClick={() => onPickColumn(c)}>
                 {column.name}
               </button>
               <button className={`head-menu ${sorted || filtered.has(c) ? 'active' : ''}`} aria-label={`Sort and filter ${column.name}`} onClick={(e) => onMenu(c, e.currentTarget.getBoundingClientRect())}>
@@ -85,21 +87,15 @@ export function Grid({ table, rows, cols, view, rowHeight, reveal, onPickColumn,
           const on = pickedRows.has(r)
           return (
             <div key={r} role="row" aria-rowindex={i + 2} className={`row ${on ? 'picked' : ''}`} style={{ top: down.at(i), height: rowHeight, width: total }}>
-              <button className="gutter" style={{ width: GUTTER }} aria-pressed={on} aria-label={`Pick row ${r + 1}`} title="Pick this row. Hold Shift to pick a range." onClick={(e) => onPickRow(i, e.shiftKey)}>
+              <button className="gutter" style={{ width: GUTTER }} aria-pressed={on} aria-label={`Pick row ${r + 1}`} data-tip="Pick this row. Hold Shift to pick a range." onClick={(e) => onPickRow(i, e.shiftKey)}>
                 {(r + 1).toLocaleString('en-US')}
               </button>
               {shown.map(({ c, left, width }) => {
                 const column = table.columns[c]
                 const text = textAt(column, r)
                 return (
-                  <div key={c} role="cell" className={`cell ${column.kind} ${picked.has(c) ? 'picked' : ''}`} style={{ left, width }} title={text.length > 30 ? text : undefined}>
-                    {column.kind === 'text' && text ? (
-                      <button title={text.length > 30 ? text : `Keep only rows where ${column.name} is ${text}`} onClick={() => onKeep(c, text)}>
-                        {text}
-                      </button>
-                    ) : (
-                      text
-                    )}
+                  <div key={c} role="cell" className={`cell ${column.kind} ${picked.has(c) ? 'picked' : ''}`} style={{ left, width }} data-full="" data-from={`${column.name}, row ${r + 1}`}>
+                    <CellText column={column} text={text} onKeep={() => onKeep(c, text)} onOpen={(anchor) => onOpen({ col: c, row: r, anchor })} />
                   </div>
                 )
               })}

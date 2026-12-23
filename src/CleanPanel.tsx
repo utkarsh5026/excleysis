@@ -407,7 +407,7 @@ export function CleanPanel({ mode, table, picked, last, onApply, onUndo, onLookU
             {last && (
               <button
                 className="outline"
-                title={last}
+                data-tip={last}
                 onClick={() => {
                   onUndo()
                   setStatus(`Undid: ${last}.`)

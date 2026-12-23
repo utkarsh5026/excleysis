@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { usePopup } from './popup'
 import { countValues, isoToSerial, serialToIso, type Filter, type Table, type View } from './table'
 
 interface Props {
@@ -30,20 +31,7 @@ export function ColumnMenu({ table, col, anchor, view, onChange, onClean, onCalc
     el.style.top = `${Math.max(8, Math.min(anchor.bottom + 6, window.innerHeight - el.offsetHeight - 8))}px`
   }, [anchor])
 
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null
-    box.current?.querySelector<HTMLElement>('input, button')?.focus()
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    const down = (e: PointerEvent) => !box.current?.contains(e.target as Node) && onClose()
-    document.addEventListener('keydown', key)
-    document.addEventListener('pointerdown', down)
-    return () => {
-      document.removeEventListener('keydown', key)
-      document.removeEventListener('pointerdown', down)
-      opener?.focus()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  usePopup(box, 'input, button', onClose)
 
   const setFilter = (next: Filter | null) => {
     const rest = view.filters.filter((f) => f.col !== col)
@@ -83,7 +71,7 @@ export function ColumnMenu({ table, col, anchor, view, onChange, onClean, onCalc
             {matches.slice(0, LIMIT).map(([t, n]) => (
               <label key={t}>
                 <input type="checkbox" checked={chosen.includes(t)} onChange={() => toggle(t)} />
-                <span>{t || '(blank)'}</span>
+                <span data-full="">{t || '(blank)'}</span>
                 <small>{n.toLocaleString('en-US')}</small>
               </label>
             ))}
