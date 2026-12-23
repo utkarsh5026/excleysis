@@ -115,8 +115,8 @@ test('fits a phone', async ({ page }) => {
 
 const themeButton = (page: Page) => page.getByRole('button', { name: /^Theme:/ })
 const background = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-const LIGHT_BG = 'rgb(255, 255, 255)'
-const DARK_BG = 'rgb(18, 19, 23)'
+const LIGHT_BG = 'rgb(250, 252, 249)'
+const DARK_BG = 'rgb(29, 36, 33)'
 
 test('follows the system theme', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
@@ -270,7 +270,7 @@ test('cleans columns, undoes it, and repeats it from a recipe', async ({ page })
   await clean.getByRole('button', { name: 'Apply' }).click()
   await clean.getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('cell', { name: '1200.5', exact: true })).toBeVisible()
-  await button(page, 'Undo cleaning').click()
+  await button(page, 'Undo change').click()
   await expect(page.getByRole('cell', { name: '$1,200.50' })).toBeVisible()
 
   await button(page, 'Convert').click()
@@ -283,7 +283,7 @@ test('cleans columns, undoes it, and repeats it from a recipe', async ({ page })
   await button(page, 'Show in sheet').click()
   await expect(page.locator('.count')).toHaveText('2 rows')
   await expect(page.getByRole('cell', { name: 'ann lee', exact: true })).toBeVisible()
-  await button(page, 'Undo cleaning').click()
+  await button(page, 'Undo change').click()
   await expect(page.locator('.count')).toHaveText('3 rows')
 })
 
@@ -305,7 +305,7 @@ test('opens and reads files offline', async ({ page, context }) => {
   await page.reload()
   await upload(page, 'report.xlsx', workbook())
   await expect(page.getByRole('cell', { name: '$1,200.50' })).toBeVisible()
-  expect(await page.evaluate(() => document.fonts.check('16px "Hanken Grotesk Variable"'))).toBe(true)
+  expect(await page.evaluate(() => document.fonts.check('16px "IBM Plex Sans Variable"'))).toBe(true)
 })
 
 test('has a manifest the browser accepts', async ({ page, context }) => {
@@ -328,3 +328,70 @@ test('opens a file handed over by the system', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'cities.csv' })).toBeVisible()
   await expect(page.getByRole('cell', { name: 'Oslo' })).toBeVisible()
 })
+
+test('calculates a column, then summarizes it by group', async ({ page }) => {
+  const calculate = page.getByRole('dialog', { name: 'Calculate' })
+  const summary = page.getByRole('dialog', { name: 'Summarize' })
+  await upload(page, 'sales.csv', Buffer.from('Region,Revenue,Cost\nWest,30,10\nEast,20,5\nWest,12,2'))
+  await pickColumn(page, 'Revenue')
+  await pickColumn(page, 'Cost')
+  await button(page, 'Calculate').click()
+  await calculate.getByLabel('Calculation').selectOption('-')
+  await expect(calculate.getByRole('row', { name: '30 | 10 20' })).toBeVisible()
+  await calculate.getByRole('button', { name: 'Apply' }).click()
+  await expect(calculate.getByRole('status')).toContainText('Added 1 column.')
+  await calculate.getByRole('button', { name: 'Close' }).click()
+
+  await button(page, 'Summarize').click()
+  await summary.getByLabel('Use Region').selectOption('group')
+  await summary.getByLabel('Use Revenue − Cost').selectOption('sum')
+  await summary.getByLabel('Use Revenue', { exact: true }).selectOption('')
+  await summary.getByLabel('Use Cost', { exact: true }).selectOption('')
+  await expect(summary.getByRole('row', { name: 'West 2 30' })).toBeVisible()
+  await summary.getByRole('button', { name: 'Open as a tab' }).click()
+  await expect(page.getByRole('button', { name: 'By Region', exact: true })).toBeVisible()
+  await expect(page.locator('.count')).toHaveText('2 rows')
+})
+
+test('looks values up in another sheet, then in another file', async ({ page }) => {
+  const lookup = page.getByRole('dialog', { name: 'Look up' })
+  const book = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([['Order', 'Customer ID'], ['a', 2], ['b', 1], ['c', 9]]), 'Orders')
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([['ID', 'Name'], ['1', 'Ann'], ['2', 'Bo']]), 'Customers')
+  await upload(page, 'shop.xlsx', XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }))
+
+  await button(page, 'Calculate').click()
+  await button(page, 'Look up from another sheet').click()
+  await expect(lookup.getByRole('status')).toHaveText('Found 2 of 3 rows. Not found, and left blank: 9.')
+  await expect(lookup.getByRole('row', { name: '2 Bo' })).toBeVisible()
+  await lookup.getByRole('button', { name: 'Add 1 column' }).click()
+  await expect(page.getByRole('cell', { name: 'Bo', exact: true })).toBeVisible()
+
+  await button(page, 'Sort and filter Name').click()
+  await button(page, 'Look it up elsewhere').click()
+  await lookup.getByLabel('File to look in').setInputFiles({ name: 'cities.csv', mimeType: 'text/csv', buffer: Buffer.from('Who,City\nann ,Oslo\nBO,Pune') })
+  await expect(lookup.getByRole('row', { name: 'Bo Pune' })).toBeVisible()
+  await lookup.getByRole('button', { name: 'Add 1 column' }).click()
+  await expect(page.getByRole('cell', { name: 'Pune' })).toBeVisible()
+
+  // The second file must not replace the first.
+  await button(page, 'Customers').click()
+  await expect(page.getByRole('cell', { name: 'Ann', exact: true })).toBeVisible()
+  await button(page, 'Orders').click()
+  await button(page, 'Undo change').click()
+  await expect(page.getByRole('cell', { name: 'Pune' })).toBeHidden()
+  await button(page, 'Convert').click()
+  await button(page, 'Save as recipe').click()
+  await expect(page.getByText('Lookups are not saved either.')).toBeVisible()
+})
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`keeps the Look up panel readable in the ${theme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme })
+    await upload(page, 'report.xlsx', workbook())
+    await button(page, 'Calculate').click()
+    await button(page, 'Look up from another sheet').click()
+    await expect(page.getByLabel('In its column')).toBeVisible()
+    expect(await page.evaluate(lowContrast, ['.lookup-setup label', '.lookup-setup legend', '.lookup-take', '.examples p', '.output footer span'])).toEqual([])
+  })
+}

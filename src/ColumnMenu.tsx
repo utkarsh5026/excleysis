@@ -8,12 +8,14 @@ interface Props {
   view: View
   onChange: (patch: Partial<View>) => void
   onClean: () => void
+  onCalculate: () => void
+  onLookUp: () => void
   onClose: () => void
 }
 
 const LIMIT = 200
 
-export function ColumnMenu({ table, col, anchor, view, onChange, onClean, onClose }: Props) {
+export function ColumnMenu({ table, col, anchor, view, onChange, onClean, onCalculate, onLookUp, onClose }: Props) {
   const column = table.columns[col]
   const box = useRef<HTMLDivElement>(null)
   const [find, setFind] = useState('')
@@ -96,6 +98,12 @@ export function ColumnMenu({ table, col, anchor, view, onChange, onClean, onClos
       )}
       <button className="outline" onClick={onClean}>
         Clean this column
+      </button>
+      <button className="outline" onClick={onCalculate}>
+        Calculate from it
+      </button>
+      <button className="outline" onClick={onLookUp}>
+        Look it up elsewhere
       </button>
     </div>
   )

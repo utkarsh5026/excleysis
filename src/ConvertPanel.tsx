@@ -16,6 +16,8 @@ interface Props {
   view: View
   /** Cleaning already done to the table, which the recipe has to repeat. */
   clean: CleanStep[]
+  /** Whether some columns came from another sheet, which a recipe cannot repeat. */
+  lookedUp: boolean
   name: string
   onClose: () => void
 }
@@ -29,7 +31,7 @@ interface Field {
 
 const PREVIEW_ROWS = 20
 
-export function ConvertPanel({ table, cols, rows, view, clean, name, onClose }: Props) {
+export function ConvertPanel({ table, cols, rows, view, clean, lookedUp, name, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [format, setFormat] = useState<Format>('json')
   const [style, setStyle] = useState<NameStyle>('keep')
@@ -225,6 +227,7 @@ export function ConvertPanel({ table, cols, rows, view, clean, name, onClose }: 
               <p>
                 Saves these steps in this browser. The values you filter, search or clean by are part of them; the rest of your data is not saved.
                 {view.rowPicks.length > 0 && ' Rows picked by hand are not saved, because other files have different rows.'}
+                {lookedUp && ' Lookups are not saved either. Do the lookup first on the next file, or the recipe will ask about those columns.'}
               </p>
             </form>
           )}

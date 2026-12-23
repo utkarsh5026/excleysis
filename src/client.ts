@@ -1,5 +1,7 @@
 import type { Api } from './worker'
 
+export const ACCEPT = '.xlsx,.xlsm,.xlsb,.xls,.ods,.csv,.tsv,.txt'
+
 // Reading a large file takes seconds of pure computation. A worker does it on another thread, so the page stays responsive.
 const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
 const pending = new Map<number, { resolve: (v: never) => void; reject: (e: Error) => void }>()

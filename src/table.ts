@@ -58,7 +58,7 @@ export function formatNumber(column: Column, n: number): string {
   return n.toLocaleString('en-US', { maximumFractionDigits: 2 })
 }
 
-function compare(a: Value, b: Value): number {
+export function compare(a: Value, b: Value): number {
   if (typeof a === 'number' && typeof b === 'number') return a - b
   if (typeof a === 'number') return -1
   if (typeof b === 'number') return 1
