@@ -10,17 +10,19 @@ const NEAR = 48
  * Lets a column be dragged by its name. The handlers go on the whole heading row, because the heading itself
  * leaves the page when the sheet scrolls away from it. Touch is left alone, since there a drag scrolls the sheet.
  */
-export function useColumnMove(box: RefObject<HTMLElement | null>, cols: number[], lefts: number[], onMove: (col: number, slot: number) => void) {
+export function useColumnMove(box: RefObject<HTMLElement | null>, cols: number[], lefts: number[], frozen: number, onMove: (col: number, slot: number) => void) {
   const label = useRef<HTMLDivElement>(null)
   const press = useRef<{ col: number; startX: number; startY: number; x: number; y: number } | null>(null)
   const dragged = useRef(false)
   const [col, setCol] = useState<number | null>(null)
   const [slot, setSlot] = useState(0)
+  const [scrolled, setScrolled] = useState(0)
 
   const slotNow = () => {
     const el = box.current!
     const x = Math.max(lefts[0], Math.min(el.clientWidth, press.current!.x - el.getBoundingClientRect().left))
-    return slotAt(lefts, x + el.scrollLeft)
+    // Frozen columns do not move with the scrolling.
+    return slotAt(lefts, x < lefts[frozen] ? x : x + el.scrollLeft)
   }
   const stop = () => {
     press.current = null
@@ -36,11 +38,14 @@ export function useColumnMove(box: RefObject<HTMLElement | null>, cols: number[]
       const el = box.current!
       const edge = el.getBoundingClientRect()
       const over = p.x - (edge.left + el.clientWidth - NEAR)
-      const under = edge.left + lefts[0] + NEAR - p.x
+      const side = edge.left + lefts[frozen]
+      const under = side + NEAR - p.x
       if (over > 0) el.scrollLeft += Math.min(24, 2 + over / 4)
-      else if (under > 0) el.scrollLeft -= Math.min(24, 2 + under / 4)
+      // Over frozen columns the sheet holds still, so a column can be dropped among them.
+      else if (under > 0 && !(frozen && p.x < side)) el.scrollLeft -= Math.min(24, 2 + under / 4)
       label.current!.style.transform = `translate(${p.x + 12}px, ${p.y + 14}px)`
       setSlot(slotNow())
+      setScrolled(el.scrollLeft)
       frame = requestAnimationFrame(step)
     }
     step()
@@ -51,14 +56,14 @@ export function useColumnMove(box: RefObject<HTMLElement | null>, cols: number[]
       window.removeEventListener('keydown', key)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [col, lefts])
+  }, [col, lefts, frozen])
 
   const from = col === null ? -1 : cols.indexOf(col)
   return {
     /** The column being dragged, or null. */
     col,
     /** Where the drop line goes, or null when letting go would change nothing. */
-    line: from < 0 || slot === from || slot === from + 1 ? null : lefts[slot],
+    line: from < 0 || slot === from || slot === from + 1 ? null : lefts[slot] + (frozen && slot <= frozen ? scrolled : 0),
     label,
     handlers: {
       onPointerDown: (e: PointerEvent) => {

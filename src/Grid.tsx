@@ -1,21 +1,31 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { CellText, type OpenCell } from './CellText'
 import { ColumnEdge } from './ColumnEdge'
 import { useColumnMove } from './columnMove'
 import { Icon } from './Icon'
-import { usePort, windowOf } from './scroll'
-import { textAt, type Table, type View } from './table'
+import { useKeepPlace, usePort, windowOf } from './scroll'
+import { layoutOf, type Settings } from './settings'
+import { isNegative, textAt, type Column, type Table, type View } from './table'
 import { fitWidth, layOut, type Widths } from './widths'
 
 export const HEAD = 42
 const GUTTER = 64
+/** Frozen columns may take up this much of the width, so the others can still be seen. */
+const MOST_FROZEN = 0.65
+
+/** Classes and text size shared by both ways of drawing the sheet. */
+export const gridLook = (settings: Settings) => ({
+  className: `grid lines-${settings.gridlines} ${settings.stripes ? 'striped' : ''}`,
+  style: { fontSize: layoutOf(settings).font, '--lines': settings.lines } as CSSProperties,
+})
+export const cellLook = (settings: Settings, column: Column, row: number) => `${settings.lines !== '1' && column.kind === 'text' ? 'wrap' : ''} ${settings.negatives && isNegative(column, row) ? 'negative' : ''}`
 
 export interface GridProps {
   table: Table
   rows: number[]
   cols: number[]
   view: View
-  rowHeight: number
+  settings: Settings
   widths: Widths
   /** Column to scroll to; a new object scrolls again. */
   reveal: { col: number } | null
@@ -29,9 +39,10 @@ export interface GridProps {
   onMove: (col: number, slot: number) => void
 }
 
-export function Grid({ table, rows, cols, view, rowHeight, widths, reveal, onPickColumn, onPickRow, onMenu, onKeep, onOpen, onResize, onMove }: GridProps) {
+export function Grid({ table, rows, cols, view, settings, widths, reveal, onPickColumn, onPickRow, onMenu, onKeep, onOpen, onResize, onMove }: GridProps) {
   const box = useRef<HTMLDivElement>(null)
   const port = usePort(box)
+  const { rowHeight, widthScale, freeze } = useMemo(() => layoutOf(settings), [settings])
 
   // Results changed, so the old scroll position no longer points at anything meaningful.
   useEffect(() => {
@@ -40,12 +51,17 @@ export function Grid({ table, rows, cols, view, rowHeight, widths, reveal, onPic
 
   // Kept here until the drag ends, so only the grid is drawn again on every move.
   const [drag, setDrag] = useState<Widths | null>(null)
-  const lefts = useMemo(
-    () => layOut(cols.map((c) => table.columns[c]), { ...widths, ...drag }, GUTTER, port.width),
-    [table, cols, port.width, widths, drag],
-  )
+  const lefts = useMemo(() => {
+    const columns = cols.map((c) => ({ name: table.columns[c].name, width: table.columns[c].width * widthScale }))
+    return layOut(columns, { ...widths, ...drag }, GUTTER, port.width)
+  }, [table, cols, port.width, widths, drag, widthScale])
 
-  const moving = useColumnMove(box, cols, lefts, onMove)
+  let frozen = Math.min(freeze, cols.length)
+  while (frozen && lefts[frozen] > port.width * MOST_FROZEN) frozen--
+  /** Where the part that scrolls sideways begins. */
+  const side = lefts[frozen]
+
+  const moving = useColumnMove(box, cols, lefts, frozen, onMove)
 
   const fit = (c: number, head: Element) => {
     const column = table.columns[c]
@@ -63,8 +79,8 @@ export function Grid({ table, rows, cols, view, rowHeight, widths, reveal, onPic
     if (!reveal) return
     const el = box.current!
     const i = cols.indexOf(reveal.col)
-    if (i < 0) return
-    if (lefts[i] < el.scrollLeft + GUTTER) el.scrollLeft = lefts[i] - GUTTER
+    if (i < frozen) return
+    if (lefts[i] < el.scrollLeft + side) el.scrollLeft = lefts[i] - side
     else if (lefts[i + 1] > el.scrollLeft + el.clientWidth) el.scrollLeft = lefts[i + 1] - el.clientWidth
     // Only a new request scrolls; a resize must not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -72,34 +88,60 @@ export function Grid({ table, rows, cols, view, rowHeight, widths, reveal, onPic
 
   // Only the cells on screen exist in the page. That is what keeps a huge sheet smooth.
   const down = windowOf(rows.length, rowHeight, port.height - HEAD, port.top)
-  const shown = cols.map((c, i) => ({ c, left: lefts[i], width: lefts[i + 1] - lefts[i] })).filter(({ left, width }) => left + width > port.left && left < port.left + port.width)
+  useKeepPlace(box, rowHeight, down.length, port.top)
+  const placed = cols.map((c, i) => ({ c, left: lefts[i], width: lefts[i + 1] - lefts[i] }))
+  const still = placed.slice(0, frozen)
+  const shown = placed.slice(frozen).filter(({ left, width }) => left + width > port.left + side && left < port.left + port.width)
 
   const picked = useMemo(() => new Set(view.picks), [view.picks])
   const pickedRows = useMemo(() => new Set(view.rowPicks), [view.rowPicks])
   const filtered = new Set(view.filters.map((f) => f.col))
   const total = lefts[lefts.length - 1]
 
+  const head = ({ c, left, width }: (typeof placed)[number]) => {
+    const column = table.columns[c]
+    const sorted = view.sort?.col === c ? (view.sort.desc ? 'descending' : 'ascending') : undefined
+    return (
+      <div key={c} role="columnheader" aria-sort={sorted} className={`head ${column.kind} ${picked.has(c) ? 'picked' : ''} ${moving.col === c ? 'lifted' : ''}`} style={{ left, width }}>
+        <button className="head-name" data-col={c} aria-pressed={picked.has(c)} data-full="" onClick={() => onPickColumn(c)}>
+          {column.name}
+        </button>
+        <button className={`head-menu ${sorted || filtered.has(c) ? 'active' : ''}`} aria-label={`Sort and filter ${column.name}`} onClick={(e) => onMenu(c, e.currentTarget.getBoundingClientRect())}>
+          <Icon name={sorted === 'ascending' ? 'up' : 'down'} />
+        </button>
+        <ColumnEdge name={column.name} width={width} onDrag={(w) => setDrag(w === null ? null : { [column.name]: w })} onResize={(w) => onResize(c, w)} onFit={(el) => fit(c, el)} />
+      </div>
+    )
+  }
+  const cell = (r: number, { c, left, width }: (typeof placed)[number]) => {
+    const column = table.columns[c]
+    const text = textAt(column, r)
+    return (
+      <div key={c} role="cell" className={`cell ${column.kind} ${cellLook(settings, column, r)} ${picked.has(c) ? 'picked' : ''} ${moving.col === c ? 'lifted' : ''}`} style={{ left, width }} data-full="" data-from={`${column.name}, row ${r + 1}`}>
+        <CellText column={column} text={text} onKeep={() => onKeep(c, text)} onOpen={(anchor) => onOpen({ col: c, row: r, anchor })} />
+      </div>
+    )
+  }
+  /** Holds the row numbers and any frozen columns at the left edge. */
+  const pinned = (inside: ReactNode) => (
+    <div className={`frozen ${frozen ? 'pinned' : ''}`} role="presentation" style={{ width: side }}>
+      {inside}
+    </div>
+  )
+  const look = gridLook(settings)
+
   return (
-    <div className="grid" ref={box} role="table" aria-rowcount={rows.length + 1} aria-colcount={cols.length + 1} tabIndex={0} aria-label="Sheet">
+    <div {...look} ref={box} role="table" aria-rowcount={rows.length + 1} aria-colcount={cols.length + 1} tabIndex={0} aria-label="Sheet">
       <div className={`grid-head ${moving.col === null ? '' : 'moving'}`} role="row" style={{ width: total, height: HEAD }} {...moving.handlers}>
-        <div className="corner" role="columnheader" style={{ width: GUTTER }}>
-          Row
-        </div>
-        {shown.map(({ c, left, width }) => {
-          const column = table.columns[c]
-          const sorted = view.sort?.col === c ? (view.sort.desc ? 'descending' : 'ascending') : undefined
-          return (
-            <div key={c} role="columnheader" aria-sort={sorted} className={`head ${column.kind} ${picked.has(c) ? 'picked' : ''} ${moving.col === c ? 'lifted' : ''}`} style={{ left, width }}>
-              <button className="head-name" data-col={c} aria-pressed={picked.has(c)} data-full="" onClick={() => onPickColumn(c)}>
-                {column.name}
-              </button>
-              <button className={`head-menu ${sorted || filtered.has(c) ? 'active' : ''}`} aria-label={`Sort and filter ${column.name}`} onClick={(e) => onMenu(c, e.currentTarget.getBoundingClientRect())}>
-                <Icon name={sorted === 'ascending' ? 'up' : 'down'} />
-              </button>
-              <ColumnEdge name={column.name} width={width} onDrag={(w) => setDrag(w === null ? null : { [column.name]: w })} onResize={(w) => onResize(c, w)} onFit={(head) => fit(c, head)} />
+        {pinned(
+          <>
+            <div className="corner" role="columnheader" style={{ width: GUTTER }}>
+              Row
             </div>
-          )
-        })}
+            {still.map(head)}
+          </>,
+        )}
+        {shown.map(head)}
         {moving.line !== null && <div className="drop-line" style={{ left: Math.min(moving.line, total - 2) - 1, height: port.height }} />}
         {moving.col !== null && (
           <div ref={moving.label} className="move-label" aria-hidden="true">
@@ -112,19 +154,16 @@ export function Grid({ table, rows, cols, view, rowHeight, widths, reveal, onPic
           const i = down.first + k
           const on = pickedRows.has(r)
           return (
-            <div key={r} role="row" aria-rowindex={i + 2} className={`row ${on ? 'picked' : ''}`} style={{ top: down.at(i), height: rowHeight, width: total }}>
-              <button className="gutter" style={{ width: GUTTER }} aria-pressed={on} aria-label={`Pick row ${r + 1}`} data-tip="Pick this row. Hold Shift to pick a range." onClick={(e) => onPickRow(i, e.shiftKey)}>
-                {(r + 1).toLocaleString('en-US')}
-              </button>
-              {shown.map(({ c, left, width }) => {
-                const column = table.columns[c]
-                const text = textAt(column, r)
-                return (
-                  <div key={c} role="cell" className={`cell ${column.kind} ${picked.has(c) ? 'picked' : ''} ${moving.col === c ? 'lifted' : ''}`} style={{ left, width }} data-full="" data-from={`${column.name}, row ${r + 1}`}>
-                    <CellText column={column} text={text} onKeep={() => onKeep(c, text)} onOpen={(anchor) => onOpen({ col: c, row: r, anchor })} />
-                  </div>
-                )
-              })}
+            <div key={r} role="row" aria-rowindex={i + 2} className={`row ${i % 2 ? 'odd' : ''} ${on ? 'picked' : ''}`} style={{ top: down.at(i), height: rowHeight, width: total }}>
+              {pinned(
+                <>
+                  <button className="gutter" style={{ width: GUTTER }} aria-pressed={on} aria-label={`Pick row ${r + 1}`} data-tip="Pick this row. Hold Shift to pick a range." onClick={(e) => onPickRow(i, e.shiftKey)}>
+                    {(r + 1).toLocaleString('en-US')}
+                  </button>
+                  {still.map((at) => cell(r, at))}
+                </>,
+              )}
+              {shown.map((at) => cell(r, at))}
             </div>
           )
         })}

@@ -59,6 +59,8 @@ export function textAt(column: Column, row: number): string {
   return column.text?.[row] ?? (typeof v === 'boolean' ? String(v).toUpperCase() : String(v))
 }
 
+export const isNegative = (c: Column, row: number) => typeof c.values[row] === 'number' && c.values[row] < 0
+
 export const isPercent = (c: Column) => c.format?.includes('%') ?? false
 
 export function formatNumber(column: Column, n: number): string {

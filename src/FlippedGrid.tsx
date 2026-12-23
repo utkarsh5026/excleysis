@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { CellText } from './CellText'
-import { HEAD, type GridProps } from './Grid'
+import { cellLook, gridLook, HEAD, type GridProps } from './Grid'
 import { Icon } from './Icon'
-import { usePort, windowOf } from './scroll'
+import { useKeepPlace, usePort, windowOf } from './scroll'
+import { layoutOf } from './settings'
 import { textAt } from './table'
 
 /** The sheet turned on its side: column names run down the left, and each row of the sheet is a column. */
-export function FlippedGrid({ table, rows, cols, view, rowHeight, reveal, onPickColumn, onPickRow, onMenu, onKeep, onOpen }: GridProps) {
+export function FlippedGrid({ table, rows, cols, view, settings, reveal, onPickColumn, onPickRow, onMenu, onKeep, onOpen }: GridProps) {
   const box = useRef<HTMLDivElement>(null)
   const port = usePort(box)
+  const { rowHeight, textScale, widthScale } = useMemo(() => layoutOf(settings), [settings])
 
   useEffect(() => {
     box.current!.scrollLeft = 0
@@ -21,8 +23,8 @@ export function FlippedGrid({ table, rows, cols, view, rowHeight, reveal, onPick
       name = Math.max(name, table.columns[c].name.length)
       value = Math.max(value, table.columns[c].width)
     }
-    return [Math.min(280, Math.max(120, Math.round(name * 8.2 + 52))), Math.min(240, value)]
-  }, [table, cols])
+    return [Math.min(280, Math.max(120, Math.round(name * 8.2 * textScale + 52))), Math.round(Math.min(240, value) * widthScale)]
+  }, [table, cols, textScale, widthScale])
   // On a phone the names must leave room for the values. styles.css places the "Nothing matches" note by the same limits.
   const side = Math.min(nameWidth, Math.floor(port.width * 0.45))
   const room = port.width - side
@@ -31,6 +33,7 @@ export function FlippedGrid({ table, rows, cols, view, rowHeight, reveal, onPick
 
   const across = windowOf(rows.length, width, room, port.left)
   const down = windowOf(cols.length, rowHeight, port.height - HEAD, port.top)
+  useKeepPlace(box, rowHeight, down.length, port.top)
   const shown = rows.slice(across.first, across.last).map((r, k) => ({ r, i: across.first + k, left: side + across.at(across.first + k) }))
   const total = side + across.length
 
@@ -51,8 +54,10 @@ export function FlippedGrid({ table, rows, cols, view, rowHeight, reveal, onPick
   const pickedRows = useMemo(() => new Set(view.rowPicks), [view.rowPicks])
   const filtered = new Set(view.filters.map((f) => f.col))
 
+  const look = gridLook(settings)
+
   return (
-    <div className="grid flipped" ref={box} role="table" aria-rowcount={cols.length + 1} aria-colcount={rows.length + 1} tabIndex={0} aria-label="Sheet, flipped">
+    <div className={`${look.className} flipped`} style={look.style} ref={box} role="table" aria-rowcount={cols.length + 1} aria-colcount={rows.length + 1} tabIndex={0} aria-label="Sheet, flipped">
       <div className="grid-head" role="row" style={{ width: total, height: HEAD }}>
         <div className="corner" role="columnheader" style={{ width: side }}>
           Row
@@ -75,7 +80,7 @@ export function FlippedGrid({ table, rows, cols, view, rowHeight, reveal, onPick
           const on = picked.has(c)
           const sorted = view.sort?.col === c ? (view.sort.desc ? 'descending' : 'ascending') : undefined
           return (
-            <div key={c} role="row" aria-rowindex={i + 2} className="row" style={{ top: down.at(i), height: rowHeight, width: total }}>
+            <div key={c} role="row" aria-rowindex={i + 2} className={`row ${i % 2 ? 'odd' : ''}`} style={{ top: down.at(i), height: rowHeight, width: total }}>
               <div role="rowheader" aria-sort={sorted} className={`head ${on ? 'picked' : ''}`} style={{ width: side }}>
                 <button className="head-name" aria-pressed={on} data-full="" onClick={() => onPickColumn(c)}>
                   {column.name}
@@ -88,7 +93,7 @@ export function FlippedGrid({ table, rows, cols, view, rowHeight, reveal, onPick
                 const text = textAt(column, r)
                 const marks = Number(on) + Number(pickedRows.has(r))
                 return (
-                  <div key={r} role="cell" className={`cell ${marks ? 'picked' : ''} ${marks === 2 ? 'both' : ''}`} style={{ left, width }} data-full="" data-from={`${column.name}, row ${r + 1}`}>
+                  <div key={r} role="cell" className={`cell ${cellLook(settings, column, r)} ${marks ? 'picked' : ''} ${marks === 2 ? 'both' : ''}`} style={{ left, width }} data-full="" data-from={`${column.name}, row ${r + 1}`}>
                     <CellText column={column} text={text} onKeep={() => onKeep(c, text)} onOpen={(anchor) => onOpen({ col: c, row: r, anchor })} />
                   </div>
                 )

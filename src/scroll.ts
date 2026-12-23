@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 
 // Browsers cap an element's size, so past this the scrollbar covers more items per pixel instead.
 const MAX_LENGTH = 15_000_000
@@ -38,4 +38,14 @@ export function usePort(box: RefObject<HTMLElement | null>) {
     }
   }, [box])
   return port
+}
+
+/** Keeps the same rows on screen when their height changes. `length` is that of the scrolling area, `top` how far it was scrolled. */
+export function useKeepPlace(box: RefObject<HTMLElement | null>, rowHeight: number, length: number, top: number) {
+  const before = useRef({ rowHeight, length })
+  useLayoutEffect(() => {
+    const old = before.current
+    if (old.rowHeight !== rowHeight && old.length) box.current!.scrollTo({ top: (top * length) / old.length })
+    before.current = { rowHeight, length }
+  }, [box, rowHeight, length, top])
 }

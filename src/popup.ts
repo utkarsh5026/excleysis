@@ -2,9 +2,11 @@ import { useEffect, type RefObject } from 'react'
 
 const GAP = 6
 const EDGE = 8
+/** Text can be a pixel or two taller than its box without a line being hidden. */
+const ROUNDING = 4
 
 /** Whether some of an element's text is hidden, because it is too long or has lines that one row cannot show. */
-export const isClipped = (el: Element) => /\n/.test((el.textContent ?? '').trim()) || [el, ...el.children].some((x) => x.clientWidth > 0 && x.scrollWidth > x.clientWidth)
+export const isClipped = (el: Element) => /\n/.test((el.textContent ?? '').trim()) || [el, ...el.children].some((x) => x.clientWidth > 0 && (x.scrollWidth > x.clientWidth || x.scrollHeight > x.clientHeight + ROUNDING))
 
 /** Puts a fixed box under its anchor, or above it where there is more room, always inside the window. */
 export function placeBy(box: HTMLElement, anchor: DOMRect) {
