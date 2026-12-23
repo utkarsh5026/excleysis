@@ -131,7 +131,7 @@ export function kindOf(values: Value[], format: string | null): Kind {
 export function measure(column: Column): number {
   let longest = column.name.length + 4
   for (let r = 0; r < Math.min(column.values.length, 300); r++) longest = Math.max(longest, textAt(column, r).length)
-  return Math.min(320, Math.max(84, Math.round(longest * 7.8 + (column.summary.tags ? 60 : 32))))
+  return Math.min(320, Math.max(84, Math.round(longest * 7.8 + (column.summary.tags ? 48 : 32))))
 }
 
 const BARS = 6
@@ -174,7 +174,7 @@ export function extract(table: Table, cols: number[], rows: number[]): Table {
     const kind: Kind = c.kind !== 'text' && !values.some((v) => typeof v === 'number') ? 'text' : c.kind
     const part = { ...c, kind, values, text: c.text && rows.map((r) => c.text![r]) }
     const column: Column = { ...part, summary: summarise(part) }
-    // Fewer rows can turn a column into repeated values, whose colored labels need more room.
+    // Fewer rows can turn a column into repeated values, whose color dots need more room.
     return column.summary.tags ? { ...column, width: Math.max(c.width, measure(column)) } : column
   })
   return { columns, rowCount: rows.length, headerRow: 1, date1904: table.date1904 }

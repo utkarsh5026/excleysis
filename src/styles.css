@@ -23,8 +23,8 @@
   --bars: #b9c0bc;
   --band: #12382a;
   --mark: #d6f35c;
-  --mark-soft: #f4fbd6;
-  --mark-strong: #e6f6a0;
+  --mark-soft: #f7faea;
+  --mark-strong: #edf4cc;
   --mark-edge: #a3bd3c;
   --mark-ink: #26340a;
   /* Data colors: --c0 to --c7 for repeated values in a column. */
@@ -65,8 +65,8 @@
     --bars: #66736c;
     --band: #143025;
     --mark: #c9f24b;
-    --mark-soft: #343f22;
-    --mark-strong: #4b5c27;
+    --mark-soft: #283129;
+    --mark-strong: #35402c;
     --mark-edge: #83993f;
     --mark-ink: #1d2905;
     --error: #ff8f80;
@@ -98,8 +98,8 @@
   --bars: #66736c;
   --band: #143025;
   --mark: #c9f24b;
-  --mark-soft: #343f22;
-  --mark-strong: #4b5c27;
+  --mark-soft: #283129;
+  --mark-strong: #35402c;
   --mark-edge: #83993f;
   --mark-ink: #1d2905;
   --error: #ff8f80;
@@ -243,9 +243,7 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 .cell.number { justify-content: flex-end; }
 .cell button, .cell span { overflow: hidden; text-overflow: ellipsis; text-align: left; }
 .cell button:hover { text-decoration: underline; text-underline-offset: 3px; }
-.cell .tag { padding: 2px 10px 2px 8px; margin-left: -8px; border-radius: 20px; background: color-mix(in srgb, var(--c) 20%, transparent); font-weight: 500; }
 .cell .tag::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--c); vertical-align: 1px; }
-.cell .tag:hover { background: color-mix(in srgb, var(--c) 38%, transparent); text-decoration: none; }
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .cell button:focus-visible { outline-offset: -2px; }
 .row:hover .cell { background: var(--wash); }
