@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { countValues, isoToSerial, serialToIso, type Filter, type Table, type View } from './table'
 
 interface Props {
@@ -23,6 +23,12 @@ export function ColumnMenu({ table, col, anchor, view, onChange, onClean, onCalc
   const filter = view.filters.find((f) => f.col === col)
   const chosen = filter?.kind === 'values' ? filter.values : []
   const matches = values.filter(([t]) => t.toLowerCase().includes(find.trim().toLowerCase()))
+
+  // Names near the bottom of a flipped sheet have no room below them, so the menu moves up to fit.
+  useLayoutEffect(() => {
+    const el = box.current!
+    el.style.top = `${Math.max(8, Math.min(anchor.bottom + 6, window.innerHeight - el.offsetHeight - 8))}px`
+  }, [anchor])
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null

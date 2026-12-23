@@ -11,6 +11,7 @@ Open a spreadsheet, highlight the columns and rows you need, and take them out i
 - **Open** Excel (`.xlsx`, `.xlsm`, `.xlsb`, `.xls`), OpenDocument, CSV or TSV files.
 - **Pick columns** by clicking their names, and **pick rows** by clicking their numbers (hold Shift for a range).
 - **Filter** by clicking any text value, or use the arrow beside a column name to sort and filter.
+- **Flip** a very wide sheet to read it top to bottom: column names run down the left and each row becomes a column. Only the view changes, so picking, filtering and exporting work as before.
 - **Clean** columns: trim and tidy spaces, change case, find and replace, turn text into numbers or dates, round, fill or empty blanks, split or combine columns, and remove duplicate or incomplete rows. It works on the highlighted columns (or all of them), shows before and after first, and can be undone. Your file is never changed.
 - **Calculate** new columns: add, subtract, multiply or divide columns, days between dates, running totals, shares and ranks, part of a text or date, and if/then labels.
 - **Look up** values in another sheet or another file, like VLOOKUP. It suggests which columns to match, ignores capitals and stray spaces, and says which values were not found.
@@ -56,7 +57,8 @@ Dependabot proposes updates every Monday. It may not cover SheetJS (`xlsx`), whi
 | `src/lookup.ts` | Matches rows with another sheet and brings its columns over |
 | `src/clean.ts` | The cleaning and calculating operations, each a function from one table to a new one |
 | `src/recipe.ts`, `src/recipeStore.ts` | Runs a saved recipe on a table, and keeps recipes in the browser |
-| `src/Grid.tsx` | Draws only the cells on screen |
+| `src/Grid.tsx`, `src/FlippedGrid.tsx` | Draw the sheet, upright or flipped |
+| `src/scroll.ts` | Works out which cells are on screen, so only those are drawn |
 | `src/styles.css`, `src/theme.ts`, `public/theme.js` | Colors live in CSS variables with a light and a dark set; `theme.js` applies a saved pick before the page draws |
 | `public/manifest.webmanifest` | Name, icons and file types for the installed app |
 | `public/sw.js` | Service worker that saves the site for offline use; `vite.config.ts` fills in its file list at build time. It does not run under `npm run dev` |

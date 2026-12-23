@@ -93,7 +93,7 @@
   --scrim: #00000080;
 }
 /* Text on the highlight color. */
-.bar, .convert > header, .drop, .head.picked, .row.picked .gutter, .recipe-list button[aria-current] {
+.bar, .convert > header, .drop, .head.picked, .record.picked, .row.picked .gutter, .recipe-list button[aria-current] {
   --ink: var(--mark-ink);
   --soft: var(--mark-ink);
   color: var(--ink);
@@ -199,7 +199,19 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 .cell.picked, .row:hover .cell.picked, .row.picked .cell { background: var(--mark-soft); }
 .row.picked .gutter { background: var(--mark); color: var(--ink); font-weight: 700; }
 .row.picked .cell.picked { background: var(--mark-strong); }
+/* Flipped: names stay at the left edge, and each row of the sheet is a column. */
+.flipped .corner { padding-left: 12px; justify-content: flex-start; }
+.flipped .head { position: sticky; left: 0; z-index: 1; border-right: 1px solid var(--line); background: var(--panel); }
+.flipped .head.picked { background: var(--mark); }
+.record { position: absolute; top: 0; height: 100%; background: var(--bg); }
+.record button { width: 100%; height: 100%; padding: 0 12px; text-align: left; color: var(--soft); font-size: 12px; }
+.record button:hover { background: var(--mark-soft); }
+.record button:focus-visible { outline-offset: -2px; }
+.record.picked, .record.picked button:hover { background: var(--mark); }
+.record.picked button { font-weight: 700; }
+.flipped .cell.both, .flipped .row:hover .cell.both { background: var(--mark-strong); }
 .none { position: absolute; top: 130px; left: 90px; font-size: 16px; }
+.flipped + .none { left: calc(min(45%, 280px) + 16px); }
 
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; background: var(--mark); }
 .bar .outline, .bar .solid { padding: 0 12px; }
