@@ -18,6 +18,7 @@ import { SummaryPanel } from './SummaryPanel'
 import { ThemeButton } from './ThemeButton'
 import { describeNumbers, emptyView, extract, plural, serialToIso, toTsv, visibleRows, type Filter, type Table, type View } from './table'
 import { WhatsNewButton } from './WhatsNew'
+import type { Widths } from './widths'
 
 /** A change made to a sheet. `step` is null when a recipe cannot repeat it. */
 interface Done {
@@ -36,6 +37,7 @@ interface Tab {
   view: View
   /** Show column names down the side. Kept per tab, because only wide sheets need it. */
   flipped?: boolean
+  widths?: Widths
   /** Changes made so far, oldest first. */
   clean: Done[]
   /** Earlier states for Undo. Unchanged columns are shared between them, so they stay small. */
@@ -43,6 +45,7 @@ interface Tab {
 }
 
 const UNDO_LIMIT = 20
+const NO_WIDTHS: Widths = {}
 
 /** Chrome and Edge hand over files opened with the installed app this way. TypeScript has no types for it yet. */
 interface LaunchQueue {
@@ -256,7 +259,7 @@ interface SheetProps {
 }
 
 function Sheet({ fileName, tab, sheets, busy, onChange, onHeader, onPullOut }: SheetProps) {
-  const { table, view, flipped = false } = tab
+  const { table, view, flipped = false, widths = NO_WIDTHS } = tab
   const Layout = flipped ? FlippedGrid : Grid
   const [dense, setDense] = useState(false)
   const [rail, setRail] = useState(() => window.innerWidth > 760)
@@ -361,6 +364,11 @@ function Sheet({ fileName, tab, sheets, busy, onChange, onHeader, onPullOut }: S
               <input key={table.headerRow} type="number" min={0} defaultValue={table.headerRow} onBlur={(e) => e.target.value !== '' && Number(e.target.value) !== table.headerRow && onHeader(Math.max(0, Math.floor(Number(e.target.value))))} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
             </label>
           )}
+          {!flipped && table.columns.some((c) => Object.hasOwn(widths, c.name)) && (
+            <button className="plain" data-tip="Put every column back to its first width" onClick={() => onChange({ widths: NO_WIDTHS })}>
+              Reset widths
+            </button>
+          )}
           <button className="plain" aria-pressed={flipped} data-tip="Show column names down the side and each row as a column. Easier to read when a sheet is very wide." onClick={() => onChange({ flipped: !flipped })}>
             Flip
           </button>
@@ -372,7 +380,7 @@ function Sheet({ fileName, tab, sheets, busy, onChange, onHeader, onPullOut }: S
           <p className="loading">This sheet has no rows.</p>
         ) : (
           <>
-            <Layout table={table} rows={rows} cols={cols} view={view} rowHeight={dense ? 27 : 37} reveal={reveal} onPickColumn={pickColumn} onPickRow={pickRow} onMenu={(col, anchor) => setMenu({ col, anchor })} onKeep={keep} onOpen={setReading} />
+            <Layout table={table} rows={rows} cols={cols} view={view} rowHeight={dense ? 27 : 37} widths={widths} reveal={reveal} onPickColumn={pickColumn} onPickRow={pickRow} onMenu={(col, anchor) => setMenu({ col, anchor })} onKeep={keep} onOpen={setReading} onResize={(c, width) => onChange({ widths: { ...widths, [table.columns[c].name]: width } })} />
             {!rows.length && (
               <p className="none">
                 Nothing matches.{' '}

@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CellText, type OpenCell } from './CellText'
+import { ColumnEdge } from './ColumnEdge'
 import { Icon } from './Icon'
 import { usePort, windowOf } from './scroll'
 import { textAt, type Table, type View } from './table'
+import { fitWidth, layOut, type Widths } from './widths'
 
 export const HEAD = 42
 const GUTTER = 64
@@ -13,6 +15,7 @@ export interface GridProps {
   cols: number[]
   view: View
   rowHeight: number
+  widths: Widths
   /** Column to scroll to; a new object scrolls again. */
   reveal: { col: number } | null
   onPickColumn: (col: number) => void
@@ -20,9 +23,10 @@ export interface GridProps {
   onMenu: (col: number, anchor: DOMRect) => void
   onKeep: (col: number, text: string) => void
   onOpen: (cell: OpenCell) => void
+  onResize: (col: number, width: number) => void
 }
 
-export function Grid({ table, rows, cols, view, rowHeight, reveal, onPickColumn, onPickRow, onMenu, onKeep, onOpen }: GridProps) {
+export function Grid({ table, rows, cols, view, rowHeight, widths, reveal, onPickColumn, onPickRow, onMenu, onKeep, onOpen, onResize }: GridProps) {
   const box = useRef<HTMLDivElement>(null)
   const port = usePort(box)
 
@@ -31,14 +35,24 @@ export function Grid({ table, rows, cols, view, rowHeight, reveal, onPickColumn,
     box.current!.scrollTop = 0
   }, [rows])
 
-  // Spare room is shared out so a narrow table still fills the screen.
-  const lefts = useMemo(() => {
-    const natural = cols.reduce((n, c) => n + table.columns[c].width, 0)
-    const stretch = Math.min(1.8, Math.max(1, (port.width - GUTTER) / (natural || 1)))
-    const out = [GUTTER]
-    for (const c of cols) out.push(out[out.length - 1] + Math.floor(table.columns[c].width * stretch))
-    return out
-  }, [table, cols, port.width])
+  // Kept here until the drag ends, so only the grid is drawn again on every move.
+  const [drag, setDrag] = useState<Widths | null>(null)
+  const lefts = useMemo(
+    () => layOut(cols.map((c) => table.columns[c]), { ...widths, ...drag }, GUTTER, port.width),
+    [table, cols, port.width, widths, drag],
+  )
+
+  const fit = (c: number, head: Element) => {
+    const column = table.columns[c]
+    const pen = document.createElement('canvas').getContext('2d')!
+    const style = getComputedStyle(box.current!)
+    const measure = (weight: string) => {
+      pen.font = `${weight} ${style.fontSize} ${style.fontFamily}`
+      return (text: string) => pen.measureText(text.replace(/\s+/g, ' ')).width
+    }
+    const name = measure('600')(column.name) + head.querySelector('.head-menu')!.clientWidth + 14
+    onResize(c, fitWidth(name, new Set(rows.map((r) => textAt(column, r))), measure(style.fontWeight), 26))
+  }
 
   useEffect(() => {
     if (!reveal) return
@@ -77,6 +91,7 @@ export function Grid({ table, rows, cols, view, rowHeight, reveal, onPickColumn,
               <button className={`head-menu ${sorted || filtered.has(c) ? 'active' : ''}`} aria-label={`Sort and filter ${column.name}`} onClick={(e) => onMenu(c, e.currentTarget.getBoundingClientRect())}>
                 <Icon name={sorted === 'ascending' ? 'up' : 'down'} />
               </button>
+              <ColumnEdge name={column.name} width={width} onDrag={(w) => setDrag(w === null ? null : { [column.name]: w })} onResize={(w) => onResize(c, w)} onFit={(head) => fit(c, head)} />
             </div>
           )
         })}

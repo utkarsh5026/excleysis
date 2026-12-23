@@ -13,6 +13,7 @@ export interface NewsItem {
 
 /** What people can do now that they could not before, newest first. Add to the top with every change they would notice. */
 export const NEWS: NewsItem[] = [
+  { id: 'column-widths', date: '2026-12-23', title: 'Change column widths', text: 'Drag the edge beside a column name to make the column wider or narrower, or double-click it to fit the text. Reset widths puts them all back.' },
   {
     id: 'syntax-colors',
     date: '2026-12-23',

@@ -137,6 +137,54 @@ test('flips a wide sheet so it reads top to bottom', async ({ page }) => {
   await expect(selection(page)).toContainText('1 column, 1 row')
 })
 
+test('changes column widths by dragging, double-clicking and keyboard', async ({ page }) => {
+  const long = 'A sentence that is much longer than the widest column a sheet starts with'
+  await upload(page, 'widths.csv', Buffer.from(`Id,Note,City\n1,${long},Oslo\n2,Short,Rome`))
+  const edge = (name: string) => page.getByRole('separator', { name: `Width of ${name}` })
+  const box = async (name: string) => (await page.getByRole('cell', { name, exact: true }).boundingBox())!
+  const drag = async (by: number) => {
+    const at = (await edge('Note').boundingBox())!
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(at.x + at.width / 2 + by, at.y + 200, { steps: 5 })
+  }
+  const [note, city] = [await box(long), await box('Oslo')]
+
+  await drag(-150)
+  expect((await box(long)).width).toBe(note.width - 150)
+  await page.keyboard.press('Escape')
+  expect((await box(long)).width).toBe(note.width)
+  await page.mouse.up()
+  await expect(button(page, 'Reset widths')).toBeHidden()
+
+  await drag(-150)
+  await page.mouse.up()
+  expect((await box(long)).width).toBe(note.width - 150)
+  // The next column moves over but keeps its size, and dragging does not pick or sort anything.
+  expect(await box('Oslo')).toEqual({ ...city, x: city.x - 150 })
+  await expect(selection(page)).toContainText('All columns, 2 rows')
+
+  // Widths outlast a flip.
+  await button(page, 'Flip').click()
+  await button(page, 'Flip').click()
+  expect((await box(long)).width).toBe(note.width - 150)
+
+  await edge('Note').dblclick()
+  const text = page.getByRole('cell', { name: long }).getByRole('button')
+  expect(await text.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  const fitted = (await box(long)).width
+  expect(fitted).toBeGreaterThan(note.width - 150)
+
+  await edge('Note').press('ArrowRight')
+  expect((await box(long)).width).toBe(fitted + 16)
+  await edge('Note').press('Enter')
+  expect((await box(long)).width).toBe(fitted)
+
+  await button(page, 'Reset widths').click()
+  expect(await box(long)).toEqual(note)
+  await expect(button(page, 'Reset widths')).toBeHidden()
+})
+
 test('shows long text on hover and opens it on click', async ({ page }) => {
   const note = `First line of a note that is far too long for one cell.\n${'More detail. '.repeat(200)}The end.`
   await upload(page, 'notes.csv', Buffer.from(`Id,Note\n1,"${note}"\n2,Short\n3,Other`))
