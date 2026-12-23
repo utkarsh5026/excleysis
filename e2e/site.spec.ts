@@ -217,6 +217,8 @@ test('fits a phone', async ({ page }) => {
   await button(page, 'Try sample data').click()
   await expect(page.getByRole('table')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  // The buttons beside the sheet tabs must leave them room.
+  expect((await page.getByLabel('Sheets').boundingBox())!.width).toBeGreaterThan(50)
 })
 
 const themeButton = (page: Page) => page.getByRole('button', { name: /^Theme:/ })
@@ -309,12 +311,37 @@ for (const [theme, system] of [['light', 'dark'], ['dark', 'light']] as const) {
 
     await button(page, 'Convert').click()
     expect(await page.evaluate(lowContrast, ['.convert h2', '.formats button[aria-pressed="true"]', '.fields .field-name', '.options label', '.output pre', '.output footer span'])).toEqual([])
+    await button(page, 'SQL').click()
+    expect(await page.evaluate(lowContrast, ['name', 'string', 'tag'].map((k) => `.output pre .code-${k}`))).toEqual([])
+    await button(page, 'JSON').click()
     await button(page, 'Save as recipe').click()
     expect(await page.evaluate(lowContrast, ['.save label', '.save p'])).toEqual([])
     await button(page, 'Close').click()
 
     await button(page, 'Recipes').click()
     expect(await page.evaluate(lowContrast, ['.recipe-on', '.recipes-empty h3', '.recipes-empty p'])).toEqual([])
+  })
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`shows what is new until it is seen, in the ${theme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme })
+    const corner = (await themeButton(page).boundingBox())!
+    expect(corner.y).toBeLessThan(20)
+    expect(corner.x).toBeGreaterThan(1200)
+    await button(page, "What's new (1 unread)").click()
+    const panel = page.getByRole('dialog', { name: "What's new" })
+    await expect(panel.getByText('New', { exact: true })).toHaveCount(1)
+    expect(await page.evaluate(lowContrast, ['.news h2', '.news time', '.news h3', '.news-tag', '.news p', ...['name', 'string', 'number', 'literal'].map((k) => `.news .code-${k}`)])).toEqual([])
+    await button(page, 'Close').click()
+    await expect(panel).toBeHidden()
+    await expect(button(page, "What's new")).toBeVisible()
+
+    // Still read after a reload, and reachable while a sheet is open.
+    await page.reload()
+    await button(page, 'Try sample data').click()
+    await button(page, "What's new").click()
+    await expect(panel).toBeVisible()
   })
 }
 

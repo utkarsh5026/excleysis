@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CleanStep } from './clean'
+import { Code } from './Code'
 import { DIALECTS, FORMATS, NESTABLE, SHAPED, styleName, uniqueNames, type Dialect, type Format, type JsonShape, type NameStyle, type Options } from './convert'
 import { Icon } from './Icon'
 import { copyTable, downloadTable } from './output'
@@ -204,7 +205,7 @@ export function ConvertPanel({ table, cols, rows, view, clean, lookedUp, name, o
             )}
           </div>
           <pre tabIndex={0} aria-label="Preview">
-            {preview || (used.length ? 'No rows to convert.' : 'Tick at least one column.')}
+            {preview ? <Code text={preview} format={format} /> : (used.length ? 'No rows to convert.' : 'Tick at least one column.')}
           </pre>
           {recipeName !== null && (
             <form
