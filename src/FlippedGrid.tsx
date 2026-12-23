@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef } from 'react'
+import { CellText } from './CellText'
 import { HEAD, type GridProps } from './Grid'
 import { Icon } from './Icon'
 import { usePort, windowOf } from './scroll'
 import { textAt } from './table'
 
 /** The sheet turned on its side: column names run down the left, and each row of the sheet is a column. */
-export function FlippedGrid({ table, rows, cols, view, rowHeight, reveal, onPickColumn, onPickRow, onMenu, onKeep }: GridProps) {
+export function FlippedGrid({ table, rows, cols, view, rowHeight, reveal, onPickColumn, onPickRow, onMenu, onKeep, onOpen }: GridProps) {
   const box = useRef<HTMLDivElement>(null)
   const port = usePort(box)
 
@@ -60,7 +61,7 @@ export function FlippedGrid({ table, rows, cols, view, rowHeight, reveal, onPick
           const on = pickedRows.has(r)
           return (
             <div key={r} role="columnheader" aria-colindex={i + 2} className={`record ${on ? 'picked' : ''}`} style={{ left, width }}>
-              <button aria-pressed={on} aria-label={`Pick row ${r + 1}`} title="Pick this row. Hold Shift to pick a range." onClick={(e) => onPickRow(i, e.shiftKey)}>
+              <button aria-pressed={on} aria-label={`Pick row ${r + 1}`} data-tip="Pick this row. Hold Shift to pick a range." onClick={(e) => onPickRow(i, e.shiftKey)}>
                 {(r + 1).toLocaleString('en-US')}
               </button>
             </div>
@@ -76,7 +77,7 @@ export function FlippedGrid({ table, rows, cols, view, rowHeight, reveal, onPick
           return (
             <div key={c} role="row" aria-rowindex={i + 2} className="row" style={{ top: down.at(i), height: rowHeight, width: total }}>
               <div role="rowheader" aria-sort={sorted} className={`head ${on ? 'picked' : ''}`} style={{ width: side }}>
-                <button className="head-name" aria-pressed={on} title={column.name} onClick={() => onPickColumn(c)}>
+                <button className="head-name" aria-pressed={on} data-full="" onClick={() => onPickColumn(c)}>
                   {column.name}
                 </button>
                 <button className={`head-menu ${sorted || filtered.has(c) ? 'active' : ''}`} aria-label={`Sort and filter ${column.name}`} onClick={(e) => onMenu(c, e.currentTarget.getBoundingClientRect())}>
@@ -87,14 +88,8 @@ export function FlippedGrid({ table, rows, cols, view, rowHeight, reveal, onPick
                 const text = textAt(column, r)
                 const marks = Number(on) + Number(pickedRows.has(r))
                 return (
-                  <div key={r} role="cell" className={`cell ${marks ? 'picked' : ''} ${marks === 2 ? 'both' : ''}`} style={{ left, width }} title={text.length > 20 ? text : undefined}>
-                    {column.kind === 'text' && text ? (
-                      <button title={text.length > 20 ? text : `Keep only rows where ${column.name} is ${text}`} onClick={() => onKeep(c, text)}>
-                        {text}
-                      </button>
-                    ) : (
-                      text
-                    )}
+                  <div key={r} role="cell" className={`cell ${marks ? 'picked' : ''} ${marks === 2 ? 'both' : ''}`} style={{ left, width }} data-full="" data-from={`${column.name}, row ${r + 1}`}>
+                    <CellText column={column} text={text} onKeep={() => onKeep(c, text)} onOpen={(anchor) => onOpen({ col: c, row: r, anchor })} />
                   </div>
                 )
               })}

@@ -1,5 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ACCEPT, call } from './client'
+import { CellReader } from './CellReader'
+import type { OpenCell } from './CellText'
 import { CleanPanel, type Mode } from './CleanPanel'
 import { carryView, stepLabel, type CleanStep } from './clean'
 import { ColumnMenu } from './ColumnMenu'
@@ -189,7 +191,7 @@ export function App() {
       {picker}
       {overlay}
       <header className="top">
-        <h1 title={fileName}>{fileName}</h1>
+        <h1 data-full="">{fileName}</h1>
         <nav aria-label="Sheets">
           {tabs.map((t) => (
             <span key={t.id} className={`tab ${t.id === active ? 'on' : ''}`}>
@@ -250,6 +252,7 @@ function Sheet({ fileName, tab, sheets, busy, onChange, onHeader, onPullOut }: S
   const [dense, setDense] = useState(false)
   const [rail, setRail] = useState(() => window.innerWidth > 760)
   const [menu, setMenu] = useState<{ col: number; anchor: DOMRect } | null>(null)
+  const [reading, setReading] = useState<OpenCell | null>(null)
   const [reveal, setReveal] = useState<{ col: number } | null>(null)
   const [converting, setConverting] = useState(false)
   /** Open on these columns, or on all of them when `cols` is null. */
@@ -306,7 +309,7 @@ function Sheet({ fileName, tab, sheets, busy, onChange, onHeader, onPullOut }: S
 
   const chip = (key: string, text: string, drop: () => void): ReactNode => (
     <button key={key} className="chip" aria-label={`Remove: ${text}`} onClick={drop}>
-      {text}
+      <span data-full="">{text}</span>
       <Icon name="close" />
     </button>
   )
@@ -339,17 +342,17 @@ function Sheet({ fileName, tab, sheets, busy, onChange, onHeader, onPullOut }: S
             {busy || (rows.length === table.rowCount ? plural(rows.length, 'row') : `${rows.length.toLocaleString('en-US')} of ${plural(table.rowCount, 'row')}`)}
           </span>
           {last && (
-            <button className="plain" title={last} onClick={undo}>
+            <button className="plain" data-tip={last} onClick={undo}>
               Undo change
             </button>
           )}
           {tab.sheet !== null && (
-            <label className="header-row" title="0 means the sheet has no headers">
+            <label className="header-row" data-tip="0 means the sheet has no headers">
               Headers in row
               <input key={table.headerRow} type="number" min={0} defaultValue={table.headerRow} onBlur={(e) => e.target.value !== '' && Number(e.target.value) !== table.headerRow && onHeader(Math.max(0, Math.floor(Number(e.target.value))))} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
             </label>
           )}
-          <button className="plain" aria-pressed={flipped} title="Show column names down the side and each row as a column. Easier to read when a sheet is very wide." onClick={() => onChange({ flipped: !flipped })}>
+          <button className="plain" aria-pressed={flipped} data-tip="Show column names down the side and each row as a column. Easier to read when a sheet is very wide." onClick={() => onChange({ flipped: !flipped })}>
             Flip
           </button>
           <button className="plain" aria-pressed={dense} onClick={() => setDense(!dense)}>
@@ -360,7 +363,7 @@ function Sheet({ fileName, tab, sheets, busy, onChange, onHeader, onPullOut }: S
           <p className="loading">This sheet has no rows.</p>
         ) : (
           <>
-            <Layout table={table} rows={rows} cols={cols} view={view} rowHeight={dense ? 27 : 37} reveal={reveal} onPickColumn={pickColumn} onPickRow={pickRow} onMenu={(col, anchor) => setMenu({ col, anchor })} onKeep={keep} />
+            <Layout table={table} rows={rows} cols={cols} view={view} rowHeight={dense ? 27 : 37} reveal={reveal} onPickColumn={pickColumn} onPickRow={pickRow} onMenu={(col, anchor) => setMenu({ col, anchor })} onKeep={keep} onOpen={setReading} />
             {!rows.length && (
               <p className="none">
                 Nothing matches.{' '}
@@ -376,7 +379,7 @@ function Sheet({ fileName, tab, sheets, busy, onChange, onHeader, onPullOut }: S
             <strong>
               {picks.length ? plural(picks.length, 'column') : 'All columns'}, {plural(outRows.length, 'row')}
             </strong>
-            <span>{facts.length ? facts.slice(0, 3).join('; ') : picks.length ? picks.map((c) => table.columns[c].name).join(', ') : 'Click a column name to highlight it, or a row number to pick that row.'}</span>
+            <span data-full="">{facts.length ? facts.slice(0, 3).join('; ') : picks.length ? picks.map((c) => table.columns[c].name).join(', ') : 'Click a column name to highlight it, or a row number to pick that row.'}</span>
           </div>
           {picks.length > 0 && (
             <button className="outline" onClick={() => set({ onlyPicks: !view.onlyPicks })}>
@@ -406,6 +409,7 @@ function Sheet({ fileName, tab, sheets, busy, onChange, onHeader, onPullOut }: S
           </button>
         </section>
       </main>
+      {reading && <CellReader table={table} cell={reading} onKeep={keep} onClose={() => setReading(null)} />}
       {menu && (
         <ColumnMenu
           key={menu.col}

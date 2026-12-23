@@ -42,7 +42,7 @@ export function SummaryPanel({ table, rows, picks, onOpen, onClose }: Props) {
           <ul>
             {table.columns.map((c, i) => (
               <li key={i} className={hows[i] ? 'picked' : ''}>
-                <span title={c.name}>{c.name}</span>
+                <span data-full="">{c.name}</span>
                 <select
                   aria-label={`Use ${c.name}`}
                   value={hows[i] ?? ''}

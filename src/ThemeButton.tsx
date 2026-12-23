@@ -11,7 +11,7 @@ export function ThemeButton({ className = '' }: { className?: string }) {
     <button
       className={`icon ${className}`}
       aria-label={label}
-      title={label}
+      data-tip={label}
       onClick={() => {
         setTheme(next)
         setShown(next)

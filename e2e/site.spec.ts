@@ -137,6 +137,57 @@ test('flips a wide sheet so it reads top to bottom', async ({ page }) => {
   await expect(selection(page)).toContainText('1 column, 1 row')
 })
 
+test('shows long text on hover and opens it on click', async ({ page }) => {
+  const note = `First line of a note that is far too long for one cell.\n${'More detail. '.repeat(200)}The end.`
+  await upload(page, 'notes.csv', Buffer.from(`Id,Note\n1,"${note}"\n2,Short\n3,Other`))
+  const long = page.getByRole('cell', { name: /^First line/ }).getByRole('button')
+
+  await long.hover()
+  const tip = page.getByRole('tooltip')
+  await expect(tip).toContainText('Note, row 1')
+  await expect(tip).toContainText('First line of a note')
+  await expect(tip).toBeInViewport({ ratio: 1 })
+
+  await long.click()
+  await expect(tip).toBeHidden()
+  const reader = page.getByRole('dialog', { name: 'Note, row 1' })
+  await expect(reader).toBeInViewport({ ratio: 1 })
+  expect(await reader.getByRole('document').evaluate((el) => el.textContent)).toBe(note)
+  await expect(page.getByRole('status').first()).toHaveText('3 rows')
+  await reader.getByRole('button', { name: 'Copy text' }).click()
+  await expect(reader.getByRole('button', { name: 'Copied' })).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(note)
+  await page.keyboard.press('Escape')
+  await expect(reader).toBeHidden()
+  await expect(long).toBeFocused()
+
+  // The filter chip stays one line tall however long the value is.
+  await long.click()
+  await reader.getByRole('button', { name: 'Keep matching rows' }).click()
+  await expect(page.getByRole('status').first()).toHaveText('1 of 3 rows')
+  const chip = page.locator('.chip')
+  expect(await chip.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true)
+  await chip.click()
+
+  // Text that fits still filters at once.
+  await page.getByRole('cell', { name: 'Short', exact: true }).getByRole('button').click()
+  await expect(reader).toBeHidden()
+  await expect(page.getByRole('status').first()).toHaveText('1 of 3 rows')
+})
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`keeps the hover card and cell reader readable in the ${theme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme })
+    await upload(page, 'notes.csv', Buffer.from(`Id,Note\n1,"${'A long note. '.repeat(40)}"`))
+    const long = page.getByRole('cell', { name: /^A long note/ }).getByRole('button')
+    await long.hover()
+    await expect(page.getByRole('tooltip')).toBeVisible()
+    expect(await page.evaluate(lowContrast, ['.tip strong', '.tip p', '.tip small'])).toEqual([])
+    await long.click()
+    expect(await page.evaluate(lowContrast, ['.reader strong', '.reader small', '.reader-text', '.reader .outline', '.reader .plain'])).toEqual([])
+  })
+}
+
 test('explains a broken file', async ({ page }) => {
   await upload(page, 'broken.xlsx', Buffer.from('504b0304aaaa', 'hex'))
   await expect(page.getByRole('alert')).toContainText('Could not open broken.xlsx')
@@ -152,7 +203,7 @@ test('fits a phone', async ({ page }) => {
 const themeButton = (page: Page) => page.getByRole('button', { name: /^Theme:/ })
 const background = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
 const LIGHT_BG = 'rgb(250, 252, 249)'
-const DARK_BG = 'rgb(29, 36, 33)'
+const DARK_BG = 'rgb(33, 42, 38)'
 
 test('follows the system theme', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })

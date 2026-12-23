@@ -123,7 +123,7 @@ export function ConvertPanel({ table, cols, rows, view, clean, lookedUp, name, o
               return (
                 <li key={f.col} className={f.use ? 'picked' : ''}>
                   <input type="checkbox" aria-label={`Include ${original}`} checked={f.use} onChange={() => update(i, { use: !f.use })} />
-                  <input className="field-name" aria-label={`Name for ${original}`} title={`Column in the sheet: ${original}`} value={nameOf(f)} disabled={!f.use} onChange={(e) => update(i, { rename: e.target.value })} />
+                  <input className="field-name" aria-label={`Name for ${original}`} data-tip={`Column in the sheet: ${original}`} value={nameOf(f)} disabled={!f.use} onChange={(e) => update(i, { rename: e.target.value })} />
                   <button className="icon small" aria-label={`Move ${original} up`} disabled={i === 0} onClick={() => move(i, -1)}>
                     <Icon name="up" />
                   </button>
@@ -191,7 +191,7 @@ export function ConvertPanel({ table, cols, rows, view, clean, lookedUp, name, o
               <input type="number" min={1} max={rows.length} placeholder={`All ${rows.length.toLocaleString('en-US')}`} value={limit} onChange={(e) => setLimit(e.target.value)} style={{ width: 110 }} />
             </label>
             {NESTABLE.includes(format) && names.some((n) => n.includes('.')) && (
-              <label className="check" title="Columns named like address.city become a city field inside address">
+              <label className="check" data-tip="Columns named like address.city become a city field inside address">
                 <input type="checkbox" checked={opts.nested ?? false} onChange={(e) => setOpts({ ...opts, nested: e.target.checked })} />
                 Nest names with dots
               </label>
