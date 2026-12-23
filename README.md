@@ -13,6 +13,7 @@ Open a spreadsheet, highlight the columns and rows you need, and take them out i
 - **Spot repeated values** by color: a text column with two to eight short values has a color for each one, matched in the sidebar and the filter menu.
 - **Read long text** by resting the pointer on a cell that is cut off, or click it to open the full text, copy it, or keep only the rows that match.
 - **Change a column's width** by dragging the edge beside its name, or double-click the edge to fit the text. With the keyboard, tab to the edge and use the left and right arrow keys, or Enter to fit. **Reset widths** puts every column back.
+- **Reorder columns** by dragging their names, or with **Move left** and **Move right** in the menu beside a name (the way to do it on a touch screen). Copy, Convert and Pull out follow the order you see. **Reset order** puts them back.
 - **Filter** by clicking any text value that fits its cell, or use the arrow beside a column name to sort and filter.
 - **Flip** a very wide sheet to read it top to bottom: column names run down the left and each row becomes a column. Only the view changes, so picking, filtering and exporting work as before.
 - **Clean** columns: trim and tidy spaces, change case, find and replace, turn text into numbers or dates, round, fill or empty blanks, split or combine columns, and remove duplicate or incomplete rows. It works on the highlighted columns (or all of them), shows before and after first, and can be undone. Your file is never changed.
@@ -65,6 +66,7 @@ Dependabot proposes updates every Monday. It may not cover SheetJS (`xlsx`), whi
 | `src/clean.ts` | The cleaning and calculating operations, each a function from one table to a new one |
 | `src/recipe.ts`, `src/recipeStore.ts` | Runs a saved recipe on a table, and keeps recipes in the browser |
 | `src/widths.ts`, `src/ColumnEdge.tsx` | Work out column widths, and the edge that changes them |
+| `src/order.ts`, `src/columnMove.ts` | Work out the column order, and dragging a column to change it |
 | `src/Grid.tsx`, `src/FlippedGrid.tsx` | Draw the sheet, upright or flipped |
 | `src/Tip.tsx`, `src/CellReader.tsx` | The hover card used across the page, and the box that opens a long cell to read |
 | `src/news.ts`, `src/WhatsNew.tsx` | The list of new features and the panel that shows it. Add an entry with every change people would notice |

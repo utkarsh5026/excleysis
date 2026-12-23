@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CellText, type OpenCell } from './CellText'
 import { ColumnEdge } from './ColumnEdge'
+import { useColumnMove } from './columnMove'
 import { Icon } from './Icon'
 import { usePort, windowOf } from './scroll'
 import { textAt, type Table, type View } from './table'
@@ -24,9 +25,11 @@ export interface GridProps {
   onKeep: (col: number, text: string) => void
   onOpen: (cell: OpenCell) => void
   onResize: (col: number, width: number) => void
+  /** Move a column to a gap between the ones in view, where 0 is before the first. */
+  onMove: (col: number, slot: number) => void
 }
 
-export function Grid({ table, rows, cols, view, rowHeight, widths, reveal, onPickColumn, onPickRow, onMenu, onKeep, onOpen, onResize }: GridProps) {
+export function Grid({ table, rows, cols, view, rowHeight, widths, reveal, onPickColumn, onPickRow, onMenu, onKeep, onOpen, onResize, onMove }: GridProps) {
   const box = useRef<HTMLDivElement>(null)
   const port = usePort(box)
 
@@ -41,6 +44,8 @@ export function Grid({ table, rows, cols, view, rowHeight, widths, reveal, onPic
     () => layOut(cols.map((c) => table.columns[c]), { ...widths, ...drag }, GUTTER, port.width),
     [table, cols, port.width, widths, drag],
   )
+
+  const moving = useColumnMove(box, cols, lefts, onMove)
 
   const fit = (c: number, head: Element) => {
     const column = table.columns[c]
@@ -76,7 +81,7 @@ export function Grid({ table, rows, cols, view, rowHeight, widths, reveal, onPic
 
   return (
     <div className="grid" ref={box} role="table" aria-rowcount={rows.length + 1} aria-colcount={cols.length + 1} tabIndex={0} aria-label="Sheet">
-      <div className="grid-head" role="row" style={{ width: total, height: HEAD }}>
+      <div className={`grid-head ${moving.col === null ? '' : 'moving'}`} role="row" style={{ width: total, height: HEAD }} {...moving.handlers}>
         <div className="corner" role="columnheader" style={{ width: GUTTER }}>
           Row
         </div>
@@ -84,8 +89,8 @@ export function Grid({ table, rows, cols, view, rowHeight, widths, reveal, onPic
           const column = table.columns[c]
           const sorted = view.sort?.col === c ? (view.sort.desc ? 'descending' : 'ascending') : undefined
           return (
-            <div key={c} role="columnheader" aria-sort={sorted} className={`head ${column.kind} ${picked.has(c) ? 'picked' : ''}`} style={{ left, width }}>
-              <button className="head-name" aria-pressed={picked.has(c)} data-full="" onClick={() => onPickColumn(c)}>
+            <div key={c} role="columnheader" aria-sort={sorted} className={`head ${column.kind} ${picked.has(c) ? 'picked' : ''} ${moving.col === c ? 'lifted' : ''}`} style={{ left, width }}>
+              <button className="head-name" data-col={c} aria-pressed={picked.has(c)} data-full="" onClick={() => onPickColumn(c)}>
                 {column.name}
               </button>
               <button className={`head-menu ${sorted || filtered.has(c) ? 'active' : ''}`} aria-label={`Sort and filter ${column.name}`} onClick={(e) => onMenu(c, e.currentTarget.getBoundingClientRect())}>
@@ -95,6 +100,12 @@ export function Grid({ table, rows, cols, view, rowHeight, widths, reveal, onPic
             </div>
           )
         })}
+        {moving.line !== null && <div className="drop-line" style={{ left: Math.min(moving.line, total - 2) - 1, height: port.height }} />}
+        {moving.col !== null && (
+          <div ref={moving.label} className="move-label" aria-hidden="true">
+            {table.columns[moving.col].name}
+          </div>
+        )}
       </div>
       <div style={{ position: 'relative', height: down.length, width: total }}>
         {rows.slice(down.first, down.last).map((r, k) => {
@@ -109,7 +120,7 @@ export function Grid({ table, rows, cols, view, rowHeight, widths, reveal, onPic
                 const column = table.columns[c]
                 const text = textAt(column, r)
                 return (
-                  <div key={c} role="cell" className={`cell ${column.kind} ${picked.has(c) ? 'picked' : ''}`} style={{ left, width }} data-full="" data-from={`${column.name}, row ${r + 1}`}>
+                  <div key={c} role="cell" className={`cell ${column.kind} ${picked.has(c) ? 'picked' : ''} ${moving.col === c ? 'lifted' : ''}`} style={{ left, width }} data-full="" data-from={`${column.name}, row ${r + 1}`}>
                     <CellText column={column} text={text} onKeep={() => onKeep(c, text)} onOpen={(anchor) => onOpen({ col: c, row: r, anchor })} />
                   </div>
                 )

@@ -276,6 +276,12 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 /* The last edge stays inside, or it would add empty space to scroll to. */
 .head:last-child .edge { right: 0; justify-items: end; }
 @media (pointer: coarse) { .edge { width: 23px; right: -12px; } }
+/* Dragging a column by its name. */
+.head-name { user-select: none; -webkit-user-select: none; }
+.moving, .moving * { cursor: grabbing; }
+.head.lifted > *, .cell.lifted > * { opacity: 0.4; }
+.drop-line { position: absolute; z-index: 1; top: 0; width: 3px; background: var(--fill); pointer-events: none; }
+.move-label { position: fixed; z-index: 3; top: 0; left: 0; max-width: 240px; padding: 6px 12px; border-radius: 8px; background: var(--fill); color: var(--on-fill); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 0 6px 18px var(--shadow); pointer-events: none; }
 /* Edges slide under the corner when the sheet is scrolled sideways. */
 .grid-head .corner { z-index: 2; }
 .row { position: absolute; left: 0; border-bottom: 1px solid var(--row-line); }
