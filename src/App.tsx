@@ -10,6 +10,7 @@ import { ConvertPanel } from './ConvertPanel'
 import { FlippedGrid } from './FlippedGrid'
 import { Grid } from './Grid'
 import { HeroDemo } from './HeroDemo'
+import { HOSTED } from './hosted'
 import { Icon } from './Icon'
 import { LookupPanel, type Source } from './LookupPanel'
 import { arrange, moveColumn } from './order'
@@ -257,6 +258,11 @@ export function App() {
             </p>
           )}
           <p className="quiet">Or drop files anywhere: Excel, CSV or OpenDocument. Open several to see them side by side. They are read inside your browser and never uploaded.</p>
+          {HOSTED && (
+            <p className="quiet">
+              Want your own copy? <a href="excleysis.html" download="Excleysis.html">Download it as one file</a> (1 MB) and double-click to open it. Nothing to install, and it works without internet.
+            </p>
+          )}
         </div>
         <HeroDemo />
       </main>

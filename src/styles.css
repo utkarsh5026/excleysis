@@ -177,6 +177,7 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 .welcome mark { color: var(--mark-ink); background: linear-gradient(transparent 12%, var(--mark) 12% 92%, transparent 92%) no-repeat; padding: 0 0.12em; margin-left: -0.12em; animation: draw-mark 0.6s 0.25s ease-out backwards; }
 .welcome p { max-width: 58ch; text-wrap: pretty; }
 .welcome .quiet { padding: 0; font-size: 15px; }
+.welcome .quiet a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
 .welcome-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .demo { border: 1px solid var(--edge); border-radius: 16px; overflow: hidden; background: var(--surface); box-shadow: 0 24px 64px var(--shadow); font-size: 15px; }
 .demo-sheet { display: grid; grid-template-columns: repeat(4, auto); }
