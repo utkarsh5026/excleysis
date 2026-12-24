@@ -12,6 +12,8 @@ import { Grid } from './Grid'
 import { HeroDemo } from './HeroDemo'
 import { HOSTED } from './hosted'
 import { Icon } from './Icon'
+import { fromClipboard } from './paste'
+import { PastePanel } from './PastePanel'
 import { LookupPanel, type Source } from './LookupPanel'
 import { arrange, moveColumn } from './order'
 import { addBeside, companions, MAX_PANES, paneColumns, remove, showTab, type Shown } from './panes'
@@ -92,6 +94,7 @@ export function App() {
   const [opening, setOpening] = useState<string[]>([])
   const [error, setError] = useState('')
   const [dragging, setDragging] = useState(false)
+  const [pasting, setPasting] = useState(false)
   const [settings, setSettings] = useState(savedSettings)
   const width = useSyncExternalStore(watchSize, () => window.innerWidth)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -147,10 +150,23 @@ export function App() {
 
   const openHandles = (handles: readonly FileSystemFileHandle[]) => open(handles.map((h) => ({ name: h.name, read: async () => (await h.getFile()).arrayBuffer() })))
 
-  const latest = useRef({ openFiles, openHandles })
+  const latest = useRef({ openFiles, openHandles, open })
   useEffect(() => {
-    latest.current = { openFiles, openHandles }
+    latest.current = { openFiles, openHandles, open }
   })
+  // A paste anywhere on the page opens what was copied, unless it is going into a box or an open panel.
+  useEffect(() => {
+    const paste = (e: ClipboardEvent) => {
+      const target = e.target instanceof Element ? e.target : null
+      if (!e.clipboardData || target?.closest('input, textarea, select, [contenteditable], dialog')) return
+      const pasted = fromClipboard({ text: e.clipboardData.getData('text/plain'), html: e.clipboardData.getData('text/html') })
+      if (!pasted) return
+      e.preventDefault()
+      void latest.current.open([{ name: pasted.name, read: async () => pasted.data }])
+    }
+    addEventListener('paste', paste)
+    return () => removeEventListener('paste', paste)
+  }, [])
   useEffect(() => {
     const over = (e: DragEvent) => {
       if (!e.dataTransfer?.types.includes('Files')) return
@@ -226,7 +242,12 @@ export function App() {
       }}
     />
   )
-  const overlay = dragging && <div className="drop">Drop files to open them</div>
+  const overlay = (
+    <>
+      {dragging && <div className="drop">Drop files to open them</div>}
+      {pasting && <PastePanel onOpen={(p) => void open([{ name: p.name, read: async () => p.data }])} onClose={() => setPasting(false)} />}
+    </>
+  )
 
   if (!tab) {
     return (
@@ -248,6 +269,9 @@ export function App() {
             <button className="solid big" disabled={!!busy} onClick={() => fileInput.current!.click()}>
               {busy || 'Open files'}
             </button>
+            <button className="outline big" disabled={!!busy} onClick={() => setPasting(true)}>
+              Paste a table
+            </button>
             <button className="outline big" disabled={!!busy} onClick={() => open([{ name: 'Sample orders.csv', read: async () => new TextEncoder().encode(sampleCsv()).buffer as ArrayBuffer }])}>
               Try sample data
             </button>
@@ -257,7 +281,7 @@ export function App() {
               {error}
             </p>
           )}
-          <p className="quiet">Or drop files anywhere: Excel, CSV or OpenDocument. Open several to see them side by side. They are read inside your browser and never uploaded.</p>
+          <p className="quiet">Or drop files anywhere: Excel, CSV, JSON or OpenDocument. Open several to see them side by side. You can also paste cells copied from another sheet or a web page. They are read inside your browser and never uploaded.</p>
           {HOSTED && (
             <p className="quiet">
               Want your own copy? <a href="excleysis.html" download="Excleysis.html">Download it as one file</a> (1 MB) and double-click to open it. Nothing to install, and it works without internet.
@@ -322,6 +346,9 @@ export function App() {
             <span>Side by side</span>
           </button>
         )}
+        <button className="plain paste-open" onClick={() => setPasting(true)}>
+          Paste
+        </button>
         <button className="outline" onClick={() => fileInput.current!.click()}>
           Open files
         </button>

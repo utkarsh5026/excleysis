@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx'
+import { jsonToSheets, parseJsonText } from './jsonImport'
 import { measure, summarise, type Column, type Kind, type Table, type Value } from './table'
 
 type Row = (XLSX.CellObject | undefined)[]
@@ -10,16 +11,46 @@ function csvValue(t: string): number | string {
   return t
 }
 
+function decode(data: ArrayBuffer): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(data)
+  } catch {
+    return new TextDecoder('windows-1252').decode(data)
+  }
+}
+
+/** A sheet in SheetJS's dense form, built from plain values. */
+function sheetOf(rows: Value[][]): XLSX.WorkSheet {
+  let width = 0
+  const data: Row[] = rows.map((row) => {
+    width = Math.max(width, row.length)
+    return row.map((v): XLSX.CellObject | undefined => {
+      if (v === null) return undefined
+      if (typeof v === 'number') return { t: 'n', v }
+      return typeof v === 'boolean' ? { t: 'b', v } : { t: 's', v }
+    })
+  })
+  const ref = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(0, rows.length - 1), c: Math.max(0, width - 1) } })
+  return { '!data': data, '!ref': ref } as unknown as XLSX.WorkSheet
+}
+
+function openJson(text: string, fileName: string): XLSX.WorkBook {
+  const lines = /\.(jsonl|ndjson)$/i.test(fileName)
+  const book = XLSX.utils.book_new()
+  for (const sheet of jsonToSheets(parseJsonText(text, lines), fileName.replace(/\.[^.]*$/, ''))) {
+    XLSX.utils.book_append_sheet(book, sheetOf(sheet.rows), sheet.name)
+  }
+  return book
+}
+
 export function openWorkbook(data: ArrayBuffer, fileName: string): XLSX.WorkBook {
   const opts = { dense: true, cellNF: true, cellFormula: false, cellHTML: false } as const
+  if (/\.(json|jsonl|ndjson)$/i.test(fileName)) return openJson(decode(data), fileName)
+  // Tables copied from a web page arrive as HTML.
+  if (/\.html?$/i.test(fileName)) return XLSX.read(decode(data), { ...opts, type: 'string' })
   if (!/\.(csv|tsv|txt)$/i.test(fileName)) return XLSX.read(data, { ...opts, type: 'array' })
 
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(data)
-  } catch {
-    text = new TextDecoder('windows-1252').decode(data)
-  }
+  const text = decode(data)
   const book = XLSX.read(text, { ...opts, type: 'string', raw: true })
   for (const row of rowsOf(book.Sheets[book.SheetNames[0]])) {
     for (const cell of row ?? []) {

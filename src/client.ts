@@ -1,7 +1,7 @@
 import { startWorker } from './startWorker'
 import type { Api } from './worker'
 
-export const ACCEPT = '.xlsx,.xlsm,.xlsb,.xls,.ods,.csv,.tsv,.txt'
+export const ACCEPT = '.xlsx,.xlsm,.xlsb,.xls,.ods,.csv,.tsv,.txt,.json,.jsonl,.ndjson'
 
 // Reading a large file takes seconds of pure computation. A worker does it on another thread, so the page stays responsive.
 const worker = startWorker()

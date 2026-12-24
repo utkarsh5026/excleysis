@@ -102,6 +102,59 @@ test('opens a real workbook and exports Excel', async ({ page }) => {
   await expect(page.getByRole('cell', { name: 'First' })).toBeVisible()
 })
 
+test('opens a table pasted anywhere on the page', async ({ page }) => {
+  // What Excel and Google Sheets put on the clipboard: tab-separated text, with HTML beside it.
+  await page.evaluate(() => {
+    const data = new DataTransfer()
+    data.setData('text/plain', 'City\tPeople\tCode\r\nPune\t"7,100"\t00123\r\nGoa\t300\t00456\r\n')
+    data.setData('text/html', '<table><tr><td>ignored</td></tr></table>')
+    document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  })
+  await expect(page.getByRole('heading', { name: 'Pasted table.tsv' })).toBeVisible()
+  await expect(page.getByRole('cell', { name: '00123' })).toBeVisible()
+  await pickColumn(page, 'People')
+  await expect(selection(page)).toContainText('People: sum 7,400')
+
+  // A paste into the search box stays there.
+  await page.getByLabel('Find in sheet').focus()
+  await page.evaluate(() => {
+    const data = new DataTransfer()
+    data.setData('text/plain', 'a\tb\n1\t2')
+    document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  })
+  await expect(page.getByRole('cell', { name: '00123' })).toBeVisible()
+})
+
+test('opens text typed into the paste panel', async ({ page }) => {
+  await button(page, 'Paste a table').click()
+  const panel = page.getByRole('dialog', { name: 'Paste a table' })
+  await expect(panel.getByLabel('Pasted data')).toBeFocused()
+  await panel.getByLabel('Pasted data').fill('Name,Score\nAnn,9\nBo,7')
+  await panel.getByRole('button', { name: 'Open', exact: true }).click()
+  await expect(panel).toBeHidden()
+  await expect(page.getByRole('cell', { name: 'Ann' })).toBeVisible()
+  await expect(page.getByText('2 rows', { exact: true })).toBeVisible()
+})
+
+test('opens JSON with nested fields as columns and lists as tabs', async ({ page }) => {
+  const orders = [
+    { id: 'A1', customer: { name: 'Ann', address: { city: 'Pune' } }, tags: ['gift', 'rush'], lines: [{ sku: 'desk', qty: 1 }, { sku: 'lamp', qty: 2 }] },
+    { id: 'B2', customer: { name: 'Bo', address: { city: 'Goa' } }, lines: [{ sku: 'chair', qty: 4 }] },
+  ]
+  await upload(page, 'orders.json', Buffer.from(JSON.stringify(orders)))
+  await expect(page.getByLabel('Columns', { exact: true }).getByRole('button', { name: 'customer.address.city' })).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'gift, rush' })).toBeVisible()
+
+  await button(page, 'lines').click()
+  await expect(page.getByRole('cell', { name: 'chair' })).toBeVisible()
+  await expect(page.getByText('3 rows', { exact: true })).toBeVisible()
+  await pickColumn(page, 'qty')
+  await expect(selection(page)).toContainText('qty: sum 7')
+
+  await upload(page, 'events.jsonl', Buffer.from('{"level":"info","ms":3}\n{"level":"warn","ms":12}\n'))
+  await expect(page.getByRole('cell', { name: 'warn' })).toBeVisible()
+})
+
 test('flips a wide sheet so it reads top to bottom', async ({ page }) => {
   const names = Array.from({ length: 60 }, (_, i) => `Field ${i + 1}`)
   const lines = [names, ...Array.from({ length: 300 }, (_, r) => names.map((_name, c) => `r${r + 1}c${c + 1}`))]
@@ -319,6 +372,11 @@ test('explains a broken file', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('Could not open broken.xlsx')
 })
 
+test('explains broken JSON', async ({ page }) => {
+  await upload(page, 'broken.jsonl', Buffer.from('{"a":1}\n{"a":'))
+  await expect(page.getByRole('alert')).toContainText('Could not open broken.jsonl: Line 2 is not valid JSON')
+})
+
 test('fits a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   await button(page, 'Try sample data').click()
@@ -427,6 +485,10 @@ for (const [theme, system] of [['light', 'dark'], ['dark', 'light']] as const) {
 
     await button(page, 'Recipes').click()
     expect(await page.evaluate(lowContrast, ['.recipe-on', '.recipes-empty h3', '.recipes-empty p'])).toEqual([])
+    await button(page, 'Close').click()
+
+    await button(page, 'Paste').click()
+    expect(await page.evaluate(lowContrast, ['.paste h2', '.paste > p', '.paste textarea', '.paste footer span', '.paste .outline'])).toEqual([])
   })
 }
 
