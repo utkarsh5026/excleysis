@@ -15,9 +15,11 @@ export type Settings = { [K in ChoiceKey]: keyof Choices[K]['options'] } & {
   stripes: boolean
   /** Show numbers below zero in red. */
   negatives: boolean
+  /** Show the list of columns beside the sheet, where there is room for it. */
+  sidebar: boolean
 }
 
-export const defaults: Settings = { spacing: 'normal', widths: 'normal', size: 'normal', lines: '1', gridlines: 'rows', freeze: '0', stripes: false, negatives: false }
+export const defaults: Settings = { spacing: 'normal', widths: 'normal', size: 'normal', lines: '1', gridlines: 'rows', freeze: '0', stripes: false, negatives: false, sidebar: true }
 
 const KEY = 'excleysis.settings.v1'
 
@@ -31,7 +33,7 @@ export function parseSettings(json: string | null): Settings {
   }
   if (typeof saved !== 'object' || saved === null) return defaults
   const known = Object.entries(saved).filter(([key, value]) => {
-    if (key === 'stripes' || key === 'negatives') return typeof value === 'boolean'
+    if (key === 'stripes' || key === 'negatives' || key === 'sidebar') return typeof value === 'boolean'
     return Object.hasOwn(CHOICES, key) && typeof value === 'string' && Object.hasOwn(CHOICES[key as ChoiceKey].options, value)
   })
   return { ...defaults, ...Object.fromEntries(known) }

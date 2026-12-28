@@ -180,11 +180,15 @@ export function extract(table: Table, cols: number[], rows: number[]): Table {
   return { columns, rowCount: rows.length, headerRow: 1, date1904: table.date1904 }
 }
 
+const tsvCell = (t: string) => (/[\t\n\r"]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t)
+
+/** One column's values, a line each and without its name. Pastes into a spreadsheet as cells. */
+export const columnText = (column: Column, rows: number[]) => rows.map((r) => tsvCell(textAt(column, r))).join('\n')
+
 /** Tab-separated text that pastes into Excel as cells. */
 export function toTsv(table: Table): string {
-  const cell = (t: string) => (/[\t\n\r"]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t)
-  const lines = [table.columns.map((c) => cell(c.name)).join('\t')]
-  for (let r = 0; r < table.rowCount; r++) lines.push(table.columns.map((c) => cell(textAt(c, r))).join('\t'))
+  const lines = [table.columns.map((c) => tsvCell(c.name)).join('\t')]
+  for (let r = 0; r < table.rowCount; r++) lines.push(table.columns.map((c) => tsvCell(textAt(c, r))).join('\t'))
   return lines.join('\n')
 }
 

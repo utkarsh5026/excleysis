@@ -10,6 +10,7 @@ import { fitWidth, layOut, type Widths } from './widths'
 import { isProse, MOST_LINES, useRowSizes } from './wrap'
 
 export const HEAD = 42
+export const NAME_TIP = 'Click to copy, double-click to select'
 const GUTTER = 64
 /** Frozen columns may take up this much of the width, so the others can still be seen. */
 const MOST_FROZEN = 0.65
@@ -33,7 +34,10 @@ export interface GridProps {
   widths: Widths
   /** Column to scroll to; a new object scrolls again. */
   reveal: { col: number } | null
-  onPickColumn: (col: number) => void
+  /** The column just copied, which lights up for a moment. */
+  copied: number | null
+  /** A click on a column's name, with the click's count. */
+  onName: (col: number, count: number) => void
   onPickRow: (index: number, range: boolean) => void
   onMenu: (col: number, anchor: DOMRect) => void
   onKeep: (col: number, text: string) => void
@@ -43,7 +47,7 @@ export interface GridProps {
   onMove: (col: number, slot: number) => void
 }
 
-export function Grid({ table, rows, cols, view, settings, widths, reveal, onPickColumn, onPickRow, onMenu, onKeep, onOpen, onResize, onMove }: GridProps) {
+export function Grid({ table, rows, cols, view, settings, widths, reveal, copied, onName, onPickRow, onMenu, onKeep, onOpen, onResize, onMove }: GridProps) {
   const box = useRef<HTMLDivElement>(null)
   const port = usePort(box)
   const { font, lineHeight, rowHeight, fit: fitted, widthScale, freeze } = useMemo(() => layoutOf(settings), [settings])
@@ -113,8 +117,8 @@ export function Grid({ table, rows, cols, view, settings, widths, reveal, onPick
     const column = table.columns[c]
     const sorted = view.sort?.col === c ? (view.sort.desc ? 'descending' : 'ascending') : undefined
     return (
-      <div key={c} role="columnheader" aria-sort={sorted} className={`head ${column.kind} ${picked.has(c) ? 'picked' : ''} ${moving.col === c ? 'lifted' : ''}`} style={{ left, width }}>
-        <button className="head-name" data-col={c} aria-pressed={picked.has(c)} data-full="" onClick={() => onPickColumn(c)}>
+      <div key={c} role="columnheader" aria-sort={sorted} aria-selected={picked.has(c)} className={`head ${column.kind} ${picked.has(c) ? 'picked' : ''} ${copied === c ? 'copied' : ''} ${moving.col === c ? 'lifted' : ''}`} style={{ left, width }}>
+        <button className="head-name" data-col={c} data-full="" data-tip={NAME_TIP} onClick={(e) => onName(c, e.detail)}>
           {column.name}
         </button>
         <button className={`head-menu ${sorted || filtered.has(c) ? 'active' : ''}`} aria-label={`Sort and filter ${column.name}`} onClick={(e) => onMenu(c, e.currentTarget.getBoundingClientRect())}>

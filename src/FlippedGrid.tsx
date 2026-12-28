@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { CellText } from './CellText'
-import { cellLook, gridLook, HEAD, type GridProps } from './Grid'
+import { cellLook, gridLook, HEAD, NAME_TIP, type GridProps } from './Grid'
 import { Icon } from './Icon'
 import { useKeepPlace, usePort, windowOf } from './scroll'
 import { layoutOf } from './settings'
@@ -8,7 +8,7 @@ import { textAt } from './table'
 import { useRowSizes } from './wrap'
 
 /** The sheet turned on its side: column names run down the left, and each row of the sheet is a column. */
-export function FlippedGrid({ table, rows, cols, view, settings, reveal, onPickColumn, onPickRow, onMenu, onKeep, onOpen }: GridProps) {
+export function FlippedGrid({ table, rows, cols, view, settings, reveal, copied, onName, onPickRow, onMenu, onKeep, onOpen }: GridProps) {
   const box = useRef<HTMLDivElement>(null)
   const port = usePort(box)
   const { font, lineHeight, rowHeight, fit, textScale, widthScale } = useMemo(() => layoutOf(settings), [settings])
@@ -84,8 +84,8 @@ export function FlippedGrid({ table, rows, cols, view, settings, reveal, onPickC
           const sorted = view.sort?.col === c ? (view.sort.desc ? 'descending' : 'ascending') : undefined
           return (
             <div key={c} role="row" aria-rowindex={i + 2} className={`row ${i % 2 ? 'odd' : ''}`} style={{ top: down.at(i), height: down.sizeOf(i), width: total }}>
-              <div role="rowheader" aria-sort={sorted} className={`head ${on ? 'picked' : ''}`} style={{ width: side }}>
-                <button className="head-name" aria-pressed={on} data-full="" onClick={() => onPickColumn(c)}>
+              <div role="rowheader" aria-sort={sorted} aria-selected={on} className={`head ${on ? 'picked' : ''} ${copied === c ? 'copied' : ''}`} style={{ width: side }}>
+                <button className="head-name" data-full="" data-tip={NAME_TIP} onClick={(e) => onName(c, e.detail)}>
                   {column.name}
                 </button>
                 <button className={`head-menu ${sorted || filtered.has(c) ? 'active' : ''}`} aria-label={`Sort and filter ${column.name}`} onClick={(e) => onMenu(c, e.currentTarget.getBoundingClientRect())}>
