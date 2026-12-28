@@ -9,6 +9,13 @@ const NOTE = 30
 const SAFETY = 0.99
 /** Space beside the text of a cell, with its gridline. */
 const SIDES = 25
+/** Space beside a column's name: its padding and the menu button. */
+const NAME_SIDES = 42
+/** Names wrap too, up to this many lines. */
+const MOST_NAME_LINES = 3
+/** Wrapped columns widen until most of their texts take about this many lines, but only up to a width that is easy to read. */
+const GOOD_LINES = 5
+const WIDEST = 560
 
 export const isProse = (column: Column, text: string) => column.kind === 'text' || text.length > NOTE
 
@@ -108,6 +115,30 @@ function linesOf(column: Column, count: number, width: number, font: string): Ui
   return lines
 }
 
+const usual = new WeakMap<Column, number>()
+
+/** The length that nine in ten of a column's longer texts stay under, so one odd note does not decide the width. */
+function usualLength(column: Column, count: number): number {
+  let length = usual.get(column)
+  if (length === undefined) {
+    const lengths: number[] = []
+    for (let r = 0; r < count; r++) {
+      const text = textAt(column, r)
+      if (text.length > NOTE) lengths.push(text.length)
+    }
+    length = lengths.sort((a, b) => a - b)[Math.floor(lengths.length * 0.9)] ?? 0
+    usual.set(column, length)
+  }
+  return length
+}
+
+/** A better width for a column whose text wraps: long notes get more room, so their rows are not tall and mostly empty. */
+export function wrappedWidth(column: Column, count: number, width: number, font: number, room: number): number {
+  // Letters are about half as wide as the font is tall.
+  const wanted = Math.round((usualLength(column, count) * font * 0.52) / GOOD_LINES) + SIDES
+  return Math.max(width, Math.min(wanted, WIDEST, room))
+}
+
 /** Changes when a font arrives, because text measured before that has to be measured again. */
 function useFonts(): number {
   const [version, setVersion] = useState(0)
@@ -121,6 +152,19 @@ function useFonts(): number {
     return () => document.fonts.removeEventListener('loadingdone', again)
   }, [])
   return version
+}
+
+/** How many lines each column's name takes. */
+export function useNameLines(names: string[], widths: number[], font: number, fit: boolean): number[] {
+  const fonts = useFonts()
+  const key = JSON.stringify([names, widths])
+  return useMemo(() => {
+    if (!fit) return names.map(() => 1)
+    const widthOf = measurer(`600 ${font}px ${getComputedStyle(document.body).fontFamily}`)
+    return names.map((name, i) => countLines(name, Math.max(1, (widths[i] - NAME_SIDES) * SAFETY), widthOf, MOST_NAME_LINES))
+    // `key` stands for `names` and `widths`, and `fonts` for the measurements.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, font, fit, fonts])
 }
 
 interface Rows {
@@ -137,10 +181,12 @@ interface Rows {
   fit: boolean
   /** Give each column a height instead of each row. */
   flipped?: boolean
+  /** Fewest lines for each column of a flipped sheet, to fit its name. */
+  nameLines?: number[]
 }
 
 /** Where each row starts and the last one ends, tall enough for its text; or the one height they share. */
-export function useRowSizes({ table, rows, cols, widths, font, lineHeight, rowHeight, fit, flipped = false }: Rows): number | Float64Array {
+export function useRowSizes({ table, rows, cols, widths, font, lineHeight, rowHeight, fit, flipped = false, nameLines }: Rows): number | Float64Array {
   const fonts = useFonts()
   const key = widths.join()
   return useMemo(() => {
@@ -148,7 +194,7 @@ export function useRowSizes({ table, rows, cols, widths, font, lineHeight, rowHe
     const css = `${font}px ${getComputedStyle(document.body).fontFamily}`
     const texts = cols.map((c, i) => linesOf(table.columns[c], table.rowCount, widths[i], css))
     const most = flipped
-      ? texts.map((lines) => rows.reduce((n, r) => Math.max(n, lines[r]), 1))
+      ? texts.map((lines, i) => rows.reduce((n, r) => Math.max(n, lines[r]), nameLines?.[i] ?? 1))
       : rows.map((r) => {
           let n = 1
           for (const lines of texts) if (lines[r] > n) n = lines[r]
@@ -159,5 +205,5 @@ export function useRowSizes({ table, rows, cols, widths, font, lineHeight, rowHe
     return starts
     // `key` stands for `widths`, and `fonts` for the measurements.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [table, rows, cols, key, font, lineHeight, rowHeight, fit, flipped, fonts])
+  }, [table, rows, cols, key, font, lineHeight, rowHeight, fit, flipped, nameLines, fonts])
 }

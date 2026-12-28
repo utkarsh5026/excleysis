@@ -5,7 +5,7 @@ import { Icon } from './Icon'
 import { useKeepPlace, usePort, windowOf } from './scroll'
 import { layoutOf } from './settings'
 import { textAt } from './table'
-import { useRowSizes } from './wrap'
+import { useNameLines, useRowSizes } from './wrap'
 
 /** The sheet turned on its side: column names run down the left, and each row of the sheet is a column. */
 export function FlippedGrid({ table, rows, cols, view, settings, reveal, copied, onName, onPickRow, onMenu, onKeep, onOpen }: GridProps) {
@@ -33,7 +33,13 @@ export function FlippedGrid({ table, rows, cols, view, settings, reveal, copied,
   const width = Math.max(natural, Math.min(640, Math.floor(room / (rows.length || 1))))
 
   const across = windowOf(rows.length, width, room, port.left)
-  const sizes = useRowSizes({ table, rows, cols, widths: cols.map(() => width), font, lineHeight, rowHeight, fit, flipped: true })
+  const nameLines = useNameLines(
+    cols.map((c) => table.columns[c].name),
+    cols.map(() => side),
+    font,
+    fit,
+  )
+  const sizes = useRowSizes({ table, rows, cols, widths: cols.map(() => width), font, lineHeight, rowHeight, fit, flipped: true, nameLines })
   const down = windowOf(cols.length, sizes, port.height - HEAD, port.top)
   useKeepPlace(box, sizes, down)
   const shown = rows.slice(across.first, across.last).map((r, k) => ({ r, i: across.first + k, left: side + across.at(across.first + k) }))

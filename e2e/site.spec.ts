@@ -903,6 +903,36 @@ test('wraps text so long cells can be read without opening them', async ({ page 
   await expect(page.getByText('1 of 300 rows')).toBeVisible()
 })
 
+test('gives long notes and long names room when text is wrapped', async ({ page }) => {
+  const name = 'What the customer said when we asked them about their last delivery'
+  const note = 'The parcel came two days late and the box was damaged. '.repeat(12).trim()
+  const rows = Array.from({ length: 50 }, (_, r) => `${r + 1},${note},a,b,c,d,e,f`)
+  await upload(page, 'long.csv', Buffer.from([`Id,${name},A,B,C,D,E,F`, ...rows].join('\n')))
+  const cell = page.getByRole('cell', { name: note }).first()
+  const heading = page.locator('.head-name').getByText(name)
+  const before = (await cell.boundingBox())!.width
+  await button(page, 'Wrap text').click()
+  expect((await cell.boundingBox())!.width).toBeGreaterThan(before + 100)
+  const whole = (el: Element) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth
+  expect(await heading.evaluate(whole)).toBe(true)
+  expect(await cell.getByRole('button').evaluate(whole)).toBe(true)
+
+  // A narrow column wraps its name onto more lines, and the headings grow to hold them.
+  const edge = (await page.getByRole('separator', { name: `Width of ${name}` }).boundingBox())!
+  await page.mouse.move(edge.x + 5, edge.y + 10)
+  await page.mouse.down()
+  await page.mouse.move(edge.x - 250, edge.y + 10, { steps: 3 })
+  await page.mouse.up()
+  expect((await page.locator('.grid-head').boundingBox())!.height).toBeGreaterThan(60)
+  expect(await heading.evaluate(whole)).toBe(true)
+
+  await button(page, 'Flip').click()
+  expect(await heading.evaluate(whole)).toBe(true)
+  await button(page, 'Flip').click()
+  await button(page, 'Wrap text').click()
+  expect((await page.locator('.grid-head').boundingBox())!.height).toBe(42)
+})
+
 test('moves a column in among the frozen ones while scrolled', async ({ page }) => {
   const names = Array.from({ length: 30 }, (_, i) => `F${i + 1}`)
   await upload(page, 'order.csv', Buffer.from([names, names.map((n) => `${n} value`)].map((l) => l.join(',')).join('\n')))

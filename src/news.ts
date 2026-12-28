@@ -13,6 +13,7 @@ export interface NewsItem {
 
 /** What people can do now that they could not before, newest first. Add to the top with every change they would notice. */
 export const NEWS: NewsItem[] = [
+  { id: 'better-wrap', date: '2026-12-28', title: 'Better wrapped text', text: 'With Wrap text on, columns with long notes get wider so rows are shorter, and long column names wrap instead of being cut off.' },
   { id: 'copy-column', date: '2026-12-28', title: 'Copy a column with one click', text: 'Click a column name to copy its values, or double-click to select the column. It works in the sheet and in the column list, and copies only the rows in view.' },
   { id: 'cleaner-sheet', date: '2026-12-28', title: 'More room for your sheet', text: 'The bar at the bottom is gone. Copy and Convert are now at the top, with Clean, Calculate, Summarize, Pull out and Recipes under Tools. The column list has a close button and stays closed until you want it back. The header row, Reset widths and Reset order are in Settings.' },
   {

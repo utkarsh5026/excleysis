@@ -7,7 +7,7 @@ import { useKeepPlace, usePort, windowOf } from './scroll'
 import { layoutOf, type Settings } from './settings'
 import { isNegative, textAt, type Column, type Table, type View } from './table'
 import { fitWidth, layOut, type Widths } from './widths'
-import { isProse, MOST_LINES, useRowSizes } from './wrap'
+import { isProse, MOST_LINES, useNameLines, useRowSizes, wrappedWidth } from './wrap'
 
 export const HEAD = 42
 export const NAME_TIP = 'Click to copy, double-click to select'
@@ -60,9 +60,13 @@ export function Grid({ table, rows, cols, view, settings, widths, reveal, copied
   // Kept here until the drag ends, so only the grid is drawn again on every move.
   const [drag, setDrag] = useState<Widths | null>(null)
   const settled = useMemo(() => {
-    const columns = cols.map((c) => ({ name: table.columns[c].name, width: table.columns[c].width * widthScale }))
+    const columns = cols.map((c) => {
+      const column = table.columns[c]
+      const width = column.width * widthScale
+      return { name: column.name, width: fitted ? wrappedWidth(column, table.rowCount, width, font, port.width - GUTTER) : width }
+    })
     return layOut(columns, widths, GUTTER, port.width)
-  }, [table, cols, port.width, widths, widthScale])
+  }, [table, cols, port.width, widths, widthScale, fitted, font])
   const lefts = useMemo(() => {
     if (!drag) return settled
     const columns = cols.map((c, i) => ({ name: table.columns[c].name, width: settled[i + 1] - settled[i] }))
@@ -101,8 +105,16 @@ export function Grid({ table, rows, cols, view, settings, widths, reveal, copied
 
   // Only the cells on screen exist in the page. That is what keeps a huge sheet smooth.
   // Rows take their new heights when a drag ends, so they do not jump about during it.
-  const sizes = useRowSizes({ table, rows, cols, widths: cols.map((_c, i) => settled[i + 1] - settled[i]), font, lineHeight, rowHeight, fit: fitted })
-  const down = windowOf(rows.length, sizes, port.height - HEAD, port.top)
+  const colWidths = cols.map((_c, i) => settled[i + 1] - settled[i])
+  const nameLines = useNameLines(
+    cols.map((c) => table.columns[c].name),
+    colWidths,
+    font,
+    fitted,
+  )
+  const headHeight = HEAD + (Math.max(1, ...nameLines) - 1) * lineHeight
+  const sizes = useRowSizes({ table, rows, cols, widths: colWidths, font, lineHeight, rowHeight, fit: fitted })
+  const down = windowOf(rows.length, sizes, port.height - headHeight, port.top)
   useKeepPlace(box, sizes, down)
   const placed = cols.map((c, i) => ({ c, left: lefts[i], width: lefts[i + 1] - lefts[i] }))
   const still = placed.slice(0, frozen)
@@ -147,7 +159,7 @@ export function Grid({ table, rows, cols, view, settings, widths, reveal, copied
 
   return (
     <div {...look} ref={box} role="table" aria-rowcount={rows.length + 1} aria-colcount={cols.length + 1} tabIndex={0} aria-label="Sheet">
-      <div className={`grid-head ${moving.col === null ? '' : 'moving'}`} role="row" style={{ width: total, height: HEAD }} {...moving.handlers}>
+      <div className={`grid-head ${moving.col === null ? '' : 'moving'}`} role="row" style={{ width: total, height: headHeight }} {...moving.handlers}>
         {pinned(
           <>
             <div className="corner" role="columnheader" style={{ width: GUTTER }}>
