@@ -334,6 +334,8 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 /* Rows as tall as their text: everything starts level with the first line. */
 .fit .row .cell, .fit .row .head-name, .fit .gutter { display: flex; align-items: flex-start; padding-top: var(--above); line-height: var(--line-height); }
 .fit .gutter { justify-content: flex-end; }
+.fit .head-name { white-space: normal; overflow-wrap: anywhere; line-height: var(--line-height); }
+.fit .grid-head .head-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-box-pack: center; -webkit-line-clamp: 3; }
 .fit .row .head { align-items: flex-start; }
 .fit .row .head-menu { margin-top: 3px; }
 .cell.negative { color: var(--error); }
@@ -355,7 +357,7 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 .record.picked, .record.picked button:hover { background: var(--mark); }
 .record.picked button { font-weight: 700; }
 .flipped .cell.both, .flipped .row:hover .cell.both { background: var(--mark-strong); }
-.none { position: absolute; top: 78px; left: 90px; font-size: 16px; }
+.none { position: absolute; top: 100px; left: 90px; font-size: 16px; }
 .flipped + .none { left: calc(min(45%, 280px) + 16px); }
 
 .toast { position: absolute; z-index: 6; bottom: 24px; left: 16px; right: 16px; display: flex; justify-content: center; pointer-events: none; }

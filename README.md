@@ -20,7 +20,7 @@ Open a spreadsheet, highlight the columns and rows you need, and take them out i
 - **Read long text** by resting the pointer on a cell that is cut off, or click it to open the full text, copy it, or keep only the rows that match.
 - **Change a column's width** by dragging the edge beside its name, or double-click the edge to fit the text. With the keyboard, tab to the edge and use the left and right arrow keys, or Enter to fit. **Reset widths** in Settings puts every column back.
 - **Reorder columns** by dragging their names, or with **Move left** and **Move right** in the menu beside a name (the way to do it on a touch screen). Copy, Convert and Pull out follow the order you see. **Reset order** in Settings puts them back.
-- **Wrap text** to read long cells right in the sheet. Each row grows to fit its own text, up to 20 lines; **Settings** can limit it to 2, 3 or 4.
+- **Wrap text** to read long cells right in the sheet. Each row grows to fit its own text, up to 20 lines, columns with long notes get wider, and long column names wrap too; **Settings** can limit it to 2, 3 or 4.
 - **Filter** by clicking any text value that fits its cell, or use the arrow beside a column name to sort and filter.
 - **Flip** a very wide sheet to read it top to bottom: column names run down the left and each row becomes a column. Only the view changes, so picking, filtering and exporting work as before.
 - **Settings** change how the sheet looks: row spacing, column width, text size, wrapped text, gridlines, frozen first columns, shaded rows and red negative numbers. It also has the row your column names are in. They are remembered in your browser and never change your data or exports.
