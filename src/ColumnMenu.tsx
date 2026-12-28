@@ -14,6 +14,8 @@ interface Props {
   /** Move to a gap between the columns in view, where 0 is before the first. */
   onMove: (slot: number) => void
   onChange: (patch: Partial<View>) => void
+  onCopy: () => void
+  onSelect: () => void
   onClean: () => void
   onCalculate: () => void
   onLookUp: () => void
@@ -22,7 +24,7 @@ interface Props {
 
 const LIMIT = 200
 
-export function ColumnMenu({ table, col, anchor, view, place, count, flipped, onMove, onChange, onClean, onCalculate, onLookUp, onClose }: Props) {
+export function ColumnMenu({ table, col, anchor, view, place, count, flipped, onMove, onChange, onCopy, onSelect, onClean, onCalculate, onLookUp, onClose }: Props) {
   const column = table.columns[col]
   const box = useRef<HTMLDivElement>(null)
   const [find, setFind] = useState('')
@@ -62,6 +64,12 @@ export function ColumnMenu({ table, col, anchor, view, place, count, flipped, on
 
   return (
     <div ref={box} className="menu" role="dialog" aria-label={`Sort and filter ${column.name}`} style={{ top: anchor.bottom + 6, left: Math.max(8, Math.min(anchor.right - 272, window.innerWidth - 280)) }}>
+      <div className="segments">
+        <button onClick={onCopy}>Copy</button>
+        <button aria-pressed={view.picks.includes(col)} onClick={onSelect}>
+          {view.picks.includes(col) ? 'Selected' : 'Select'}
+        </button>
+      </div>
       <div className="segments">
         <button aria-pressed={view.sort?.col === col && !view.sort.desc} onClick={() => sort(false)}>
           {up}

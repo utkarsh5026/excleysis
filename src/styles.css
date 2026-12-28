@@ -130,8 +130,8 @@
   --soft: var(--mark-ink);
   color: var(--ink);
 }
-/* The deep green bands are dark in both themes, so they carry their own light text and lime button. */
-.bar, .convert > header {
+/* The deep green band is dark in both themes, so it carries its own light text and lime button. */
+.convert > header {
   --ink: #effae6;
   --soft: #b7ccbd;
   --fill: #c9f24b;
@@ -238,14 +238,17 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 .pane-head strong, .pane-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pane-head .tab-close { flex: none; margin-left: auto; }
 
-.sheet { flex: 1; min-height: 0; display: flex; }
+.sheet { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sheet-body { flex: 1; min-height: 0; display: flex; position: relative; }
 .sheet-main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
-.rail { width: 232px; flex: none; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--line); }
-.rail-top { padding: 10px 10px 4px; }
-.rail-top input { width: 100%; }
-.rail-actions { display: flex; gap: 8px; padding: 4px 6px 0; font-size: 13px; }
+.rail { width: 248px; flex: none; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--line); }
+.rail-top { display: flex; align-items: center; gap: 4px; padding: 10px 8px 4px 10px; }
+.rail-top input { flex: 1; }
+.rail-actions { display: flex; gap: 8px; padding: 0 14px 4px; font-size: 13px; }
 .rail-list { flex: 1; overflow-y: auto; padding: 0 8px 12px; }
-.rail-item { display: flex; align-items: center; gap: 10px; width: 100%; height: 48px; padding: 0 8px; border-radius: 8px; text-align: left; }
+.rail-item { display: flex; align-items: center; height: 48px; padding-left: 8px; border-radius: 8px; }
+.rail-item button { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 14px; border-radius: 8px; text-align: left; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.rail-item button:focus-visible { outline-offset: -2px; }
 .rail-item:hover { background: var(--hover); }
 .rail-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .rail-name, .rail-about { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -259,16 +262,30 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 .bars.date i { background: var(--c2); }
 .bars i { border-radius: 1px 1px 0 0; transform-origin: bottom; animation: grow 0.45s cubic-bezier(0.2, 1.3, 0.4, 1) backwards; }
 
-.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; background: var(--chrome); border-bottom: 1px solid var(--line); }
+.tools { display: flex; align-items: center; gap: 8px; padding: 8px 12px 4px; background: var(--chrome); }
+.tools .outline, .tools .solid { min-height: 36px; padding: 0 14px; }
+.tools .outline { border-color: var(--edge); }
+.tools-view, .tools-data { display: flex; align-items: center; gap: 4px; }
+.tools-view { margin-left: auto; }
+.tools-data { gap: 8px; padding-left: 8px; border-left: 1px solid var(--line); }
+.with-icon { display: flex; align-items: center; gap: 8px; }
+/* One thin line, always there, so the sheet does not jump when something is selected. */
+.status { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 2px 16px 6px 24px; background: var(--chrome); border-bottom: 1px solid var(--line); font-size: 13px; white-space: nowrap; overflow-x: auto; }
+.status > * { flex: none; }
+.selection { flex: 1 0 200px; min-width: 0; overflow: hidden; display: flex; gap: 8px; color: var(--soft); }
+.selection strong { flex: none; color: var(--ink); }
+.selection span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .search { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border-radius: 8px; background: var(--wash); color: var(--soft); }
 .search:focus-within { outline: 2px solid var(--ink); }
 .search input { border: 0; padding: 0; height: 100%; width: 150px; background: none; color: var(--ink); outline: 0; }
-.chip { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px 0 12px; border-radius: 16px; background: var(--fill); color: var(--on-fill); font-weight: 500; max-width: 320px; }
+.chip { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 6px 0 10px; border-radius: 13px; background: var(--fill); color: var(--on-fill); font-weight: 500; max-width: 240px; }
 .chip { animation: pop 0.25s cubic-bezier(0.2, 1.5, 0.4, 1); }
 .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip svg { flex: none; }
-.count { flex: 1; color: var(--soft); white-space: nowrap; }
-.header-row { display: flex; align-items: center; gap: 8px; color: var(--soft); white-space: nowrap; }
+.count { color: var(--soft); }
+.settings .header-row { justify-content: space-between; font-weight: 600; }
+.resets { display: flex; flex-wrap: wrap; gap: 8px; }
+.resets .outline { flex: 1; min-height: 36px; border-color: var(--edge); }
 .header-row input { width: 58px; color: var(--ink); }
 
 .grid { flex: 1; min-height: 0; overflow: auto; overflow-anchor: none; }
@@ -289,6 +306,7 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 .head-menu.active { background: var(--fill); color: var(--on-fill); }
 .head.picked, .head.picked .head-name:hover { background: var(--mark); }
 .head.picked, .rail-item.picked mark { animation: draw 0.28s ease-out; }
+.head.copied { box-shadow: inset 0 -3px 0 var(--fill); }
 .head.picked .head-menu.active { background: var(--mark-ink); color: var(--mark); }
 .edge { position: absolute; z-index: 1; top: 0; right: -6px; width: 11px; height: 100%; display: grid; place-items: center; cursor: col-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
 .edge::after { content: ''; width: 1px; height: 18px; background: var(--edge); }
@@ -297,7 +315,7 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 .head:last-child .edge { right: 0; justify-items: end; }
 @media (pointer: coarse) { .edge { width: 23px; right: -12px; } }
 /* Dragging a column by its name. */
-.head-name { user-select: none; -webkit-user-select: none; }
+.head-name { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .moving, .moving * { cursor: grabbing; }
 .head.lifted > *, .cell.lifted > * { opacity: 0.4; }
 .drop-line { position: absolute; z-index: 3; top: 0; width: 3px; background: var(--fill); pointer-events: none; }
@@ -337,14 +355,11 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 .record.picked, .record.picked button:hover { background: var(--mark); }
 .record.picked button { font-weight: 700; }
 .flipped .cell.both, .flipped .row:hover .cell.both { background: var(--mark-strong); }
-.none { position: absolute; top: 130px; left: 90px; font-size: 16px; }
+.none { position: absolute; top: 78px; left: 90px; font-size: 16px; }
 .flipped + .none { left: calc(min(45%, 280px) + 16px); }
 
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; background: var(--band); border-top: 1px solid var(--line); }
-.bar .outline, .bar .solid { padding: 0 12px; }
-.bar-text { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; }
-.bar-text strong { font-size: 17px; line-height: 1.3; }
-.bar-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toast { position: absolute; z-index: 6; bottom: 24px; left: 16px; right: 16px; display: flex; justify-content: center; pointer-events: none; }
+.toast p { max-width: 100%; padding: 9px 16px; border-radius: 10px; background: var(--ink); color: var(--bg); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 0 8px 24px var(--shadow); animation: appear 0.14s ease-out; }
 
 .menu { position: fixed; z-index: 10; width: 272px; padding: 12px; display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); box-shadow: 0 12px 32px var(--shadow); }
 .menu-list { max-height: 260px; overflow-y: auto; margin: 0 -6px; }
@@ -352,6 +367,10 @@ input[type='checkbox'] { width: 17px; height: 17px; margin: 0; accent-color: var
 .menu-list label:hover { background: var(--wash); }
 .menu-list span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-list small { color: var(--soft); }
+.tools-menu { width: 300px; padding: 6px; gap: 0; overflow-y: auto; }
+.tools-menu button { flex: none; display: grid; padding: 8px 12px; border-radius: 8px; text-align: left; }
+.tools-menu button:hover:enabled { background: var(--wash); }
+.tools-menu small { color: var(--soft); font-size: 12px; }
 .settings { width: min(340px, calc(100vw - 16px)); overflow-y: auto; gap: 14px; padding: 16px; }
 .settings > * { flex: none; }
 .settings fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
@@ -483,14 +502,17 @@ h3 { margin: 0; }
 .examples td:last-child span { background: var(--mark-soft); }
 .examples em { color: var(--soft); }
 
-/* Little width: a phone, or a sheet beside others. One row of buttons that scrolls sideways; stacked ones would cover the sheet. */
-.compact .bar { flex-wrap: nowrap; overflow-x: auto; }
-.compact .bar-text { flex: 0 0 130px; }
-.compact .bar button { flex: none; order: 2; }
-.compact .bar .solid { order: 1; }
+/* Little width: a phone, or a sheet beside others. The buttons take two rows. */
+.compact .tools { flex-wrap: wrap; }
+.compact .search { flex: 1; min-width: 0; }
+.compact .search input { width: 100%; }
+.compact .tools .solid { order: 1; }
+.compact .tools-view { order: 2; margin: 0; }
+.compact .tools-data { order: 3; margin-left: auto; padding: 0; border: 0; }
+.compact .tools-view .plain, .compact .tools-data .plain { padding: 0 8px; }
+.compact .status { padding-left: 16px; }
 .compact .rail { position: absolute; z-index: 5; inset: 0 auto 0 0; box-shadow: 8px 0 24px var(--shadow); }
-.compact .sheet { position: relative; }
-.compact .rail + .sheet-main { padding-left: 232px; }
+.compact .rail + .sheet-main { padding-left: 248px; }
 
 @media (max-width: 1000px) {
   .welcome { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 40px; padding: 64px 20px 32px; }
@@ -506,7 +528,6 @@ h3 { margin: 0; }
   .split-button { margin-right: auto; }
   .panes.split { grid-auto-rows: minmax(480px, 1fr); }
   .fields.recipe-list { width: 100%; max-height: 150px; }
-  .header-row { display: none; }
   .convert > header { flex-wrap: wrap; gap: 8px; }
   .formats { order: 3; width: 100%; }
   .convert h2 { margin-right: auto; }

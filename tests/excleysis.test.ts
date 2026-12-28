@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx'
 import { describe, expect, it } from 'vitest'
 import { convert, styleName, type Options } from '../src/convert'
-import { emptyView, extract, isoToSerial, serialToIso, textAt, toTsv, visibleRows, type Table } from '../src/table'
+import { columnText, emptyView, extract, isoToSerial, serialToIso, textAt, toTsv, visibleRows, type Table } from '../src/table'
 import { openWorkbook, readTable, writeTable } from '../src/workbook'
 
 const opts: Options = { shape: 'records', values: 'raw', skipEmpty: false, tableName: 'orders' }
@@ -66,6 +66,7 @@ describe('selecting', () => {
     expect(serialToIso(46000, false)).toBe('2025-12-09')
   })
   it('quotes copied cells that contain breaks', () => expect(toTsv(csv('A,B\n"x\ny",2'))).toBe('A\tB\n"x\ny"\t2'))
+  it('copies one column a line per row, blanks included', () => expect(columnText(csv('A,B\n"x\ny",2\n,3\nz,4').columns[0], [2, 1, 0])).toBe('z\n\n"x\ny"'))
 })
 
 describe('converting', () => {

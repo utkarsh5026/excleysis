@@ -17,7 +17,11 @@ const test = base.extend<{ page: Page }>({
 })
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
-const pickColumn = (page: Page, name: string) => page.getByLabel('Columns', { exact: true }).getByRole('button', { name }).click()
+const pickColumn = (page: Page, name: string) => page.getByLabel('Columns', { exact: true }).getByRole('checkbox', { name: `Select ${name}`, exact: true }).click()
+const tool = async (page: Page, name: string) => {
+  await button(page, 'Tools').click()
+  await page.getByRole('dialog', { name: 'Tools' }).getByRole('button', { name, exact: true }).click()
+}
 const selection = (page: Page) => page.getByLabel('Selection', { exact: true })
 const upload = (page: Page, name: string, buffer: Buffer) => page.locator('input[type=file]').setInputFiles({ name, mimeType: 'application/octet-stream', buffer })
 
@@ -83,7 +87,18 @@ test('writes SQL for a chosen database, nested JSON and an HTML page', async ({ 
 test('opens a real workbook and exports Excel', async ({ page }) => {
   await upload(page, 'report.xlsx', workbook())
   await expect(page.getByRole('cell', { name: '$1,200.50' })).toBeVisible()
-  await expect(page.getByLabel('Headers in row')).toHaveValue('3')
+  await button(page, 'Settings').click()
+  const header = page.getByLabel('Headers in row')
+  await expect(header).toHaveValue('3')
+  // A press outside keeps what was typed.
+  await header.fill('4')
+  await page.locator('.count').click()
+  await expect(page.locator('.count')).toHaveText('2 rows')
+  await button(page, 'Settings').click()
+  await header.fill('3')
+  await header.press('Enter')
+  await expect(page.locator('.count')).toHaveText('3 rows')
+  await page.keyboard.press('Escape')
 
   await button(page, 'Sort and filter When').click()
   await page.getByLabel('From').fill('2025-12-10')
@@ -142,7 +157,7 @@ test('opens JSON with nested fields as columns and lists as tabs', async ({ page
     { id: 'B2', customer: { name: 'Bo', address: { city: 'Goa' } }, lines: [{ sku: 'chair', qty: 4 }] },
   ]
   await upload(page, 'orders.json', Buffer.from(JSON.stringify(orders)))
-  await expect(page.getByLabel('Columns', { exact: true }).getByRole('button', { name: 'customer.address.city' })).toBeVisible()
+  await expect(page.getByLabel('Columns', { exact: true }).getByRole('button', { name: 'customer.address.city' }).first()).toBeVisible()
   await expect(page.getByRole('cell', { name: 'gift, rush' })).toBeVisible()
 
   await button(page, 'lines').click()
@@ -209,14 +224,16 @@ test('changes column widths by dragging, double-clicking and keyboard', async ({
   await page.keyboard.press('Escape')
   expect((await box(long)).width).toBe(note.width)
   await page.mouse.up()
+  await button(page, 'Settings').click()
   await expect(button(page, 'Reset widths')).toBeHidden()
+  await page.keyboard.press('Escape')
 
   await drag(-150)
   await page.mouse.up()
   expect((await box(long)).width).toBe(note.width - 150)
   // The next column moves over but keeps its size, and dragging does not pick or sort anything.
   expect(await box('Oslo')).toEqual({ ...city, x: city.x - 150 })
-  await expect(selection(page)).toContainText('All columns, 2 rows')
+  await expect(selection(page)).toContainText('double-click to select it')
 
   // Widths outlast a flip.
   await button(page, 'Flip').click()
@@ -234,6 +251,7 @@ test('changes column widths by dragging, double-clicking and keyboard', async ({
   await edge('Note').press('Enter')
   expect((await box(long)).width).toBe(fitted)
 
+  await button(page, 'Settings').click()
   await button(page, 'Reset widths').click()
   expect(await box(long)).toEqual(note)
   await expect(button(page, 'Reset widths')).toBeHidden()
@@ -270,11 +288,11 @@ test('reorders columns by dragging and from the menu', async ({ page }) => {
   const moved = ['F1', 'F4', 'F2', 'F3', ...names.slice(4)]
   expect(await inRail()).toEqual(moved)
   // The drag does not highlight the column, but a plain click still does.
-  await expect(selection(page)).toContainText('All columns')
+  await expect(selection(page)).toContainText('double-click to select it')
   await button(page, 'Copy').click()
-  await expect(button(page, 'Copied')).toBeVisible()
+  await expect(page.locator('.toast')).toHaveText('Copied 30 columns, 1 row')
   expect((await page.evaluate(() => navigator.clipboard.readText())).split('\n')[0].split('\t')).toEqual(moved)
-  await name('F2').click()
+  await name('F2').dblclick()
   await expect(selection(page)).toContainText('1 column')
 
   // Holding a column at the side scrolls the sheet, right to the last column.
@@ -292,9 +310,70 @@ test('reorders columns by dragging and from the menu', async ({ page }) => {
   await page.keyboard.press('Escape')
   expect((await inRail()).slice(-3)).toEqual(['F1', 'F29', 'F30'])
 
+  await button(page, 'Settings').click()
   await button(page, 'Reset order').click()
   expect(await inRail()).toEqual(names)
   await expect(button(page, 'Reset order')).toBeHidden()
+})
+
+test('copies a column with one click and selects it with two', async ({ page }) => {
+  const clipboard = () => page.evaluate(() => navigator.clipboard.readText())
+  const name = (n: string) => page.locator('.head-name').getByText(n, { exact: true })
+  const toast = page.locator('.toast')
+  await upload(page, 'people.csv', Buffer.from('Name,City\nAnn,Pune\nBo,Goa\nCy,Pune'))
+  await name('Name').click()
+  await expect(toast).toHaveText('Copied 3 values from Name')
+  expect(await clipboard()).toBe('Ann\nBo\nCy')
+  await expect(page.getByRole('columnheader', { name: 'Name' })).toHaveAttribute('aria-selected', 'false')
+
+  // Selecting leaves the clipboard alone, even after the wait for a second click is over.
+  await name('City').dblclick()
+  await expect(selection(page)).toContainText('1 column, 3 rows')
+  await page.waitForTimeout(400)
+  expect(await clipboard()).toBe('Ann\nBo\nCy')
+  await name('City').dblclick()
+  await expect(selection(page)).not.toContainText('1 column')
+
+  // Only the rows in view are copied, and the column list works the same way.
+  await page.getByRole('cell', { name: 'Pune' }).first().getByRole('button').click()
+  const list = page.getByLabel('Columns', { exact: true })
+  await list.getByRole('button', { name: 'Name' }).click()
+  await expect(toast).toHaveText('Copied 2 values from Name')
+  expect(await clipboard()).toBe('Ann\nCy')
+  await list.getByRole('button', { name: 'Name' }).dblclick()
+  await expect(selection(page)).toContainText('1 column, 2 rows')
+  await button(page, 'Clear selection').click()
+
+  // The keyboard and the menu can do both, and so can a flipped sheet.
+  await name('City').press('Enter')
+  await expect(toast).toHaveText('Copied 2 values from City')
+  await button(page, 'Sort and filter Name').click()
+  await button(page, 'Select').click()
+  await page.keyboard.press('Escape')
+  await expect(selection(page)).toContainText('1 column, 2 rows')
+  await button(page, 'Flip').click()
+  await name('Name').click()
+  await expect(toast).toHaveText('Copied 2 values from Name')
+})
+
+test('closes the column list and remembers it', async ({ page }) => {
+  const list = page.getByLabel('Columns', { exact: true })
+  await button(page, 'Try sample data').click()
+  await button(page, 'Close column list').click()
+  await expect(list).toBeHidden()
+  await page.reload()
+  await button(page, 'Try sample data').click()
+  await expect(page.getByRole('table')).toBeVisible()
+  await expect(list).toBeHidden()
+  await button(page, 'Columns').click()
+  await expect(list).toBeVisible()
+
+  // On a phone it would cover the sheet, so it waits to be asked for.
+  await page.setViewportSize({ width: 390, height: 800 })
+  await expect(list).toBeHidden()
+  await button(page, 'Columns').click()
+  await button(page, 'Close column list').click()
+  await expect(list).toBeHidden()
 })
 
 test('shows long text on hover and opens it on click', async ({ page }) => {
@@ -464,7 +543,7 @@ for (const [theme, system] of [['light', 'dark'], ['dark', 'light']] as const) {
     await button(page, 'Try sample data').click()
     await pickColumn(page, 'Region')
     await button(page, 'Pick row 3').click()
-    const sheet = ['.top h1', '.tab.on button', '.count', '.chip', '.rail-name', '.rail-about', '.head-name', '.head.picked .head-name', '.cell', '.cell.picked', '.row.picked .gutter', '.bar strong', '.bar-text span', '.bar .outline', '.bar .solid']
+    const sheet = ['.top h1', '.tab.on button', '.count', '.chip', '.rail-name', '.rail-about', '.head-name', '.head.picked .head-name', '.cell', '.cell.picked', '.row.picked .gutter', '.selection strong', '.selection span', '.status .link', '.tools .plain', '.tools .outline', '.tools .solid']
     expect(await page.evaluate(lowContrast, sheet)).toEqual([])
 
     await button(page, 'Flip').click()
@@ -483,7 +562,7 @@ for (const [theme, system] of [['light', 'dark'], ['dark', 'light']] as const) {
     expect(await page.evaluate(lowContrast, ['.save label', '.save p'])).toEqual([])
     await button(page, 'Close').click()
 
-    await button(page, 'Recipes').click()
+    await tool(page, 'Recipes')
     expect(await page.evaluate(lowContrast, ['.recipe-on', '.recipes-empty h3', '.recipes-empty p'])).toEqual([])
     await button(page, 'Close').click()
 
@@ -530,7 +609,7 @@ test('saves a recipe and repeats it on another file', async ({ page }) => {
   // A reload proves the recipe outlives the page. This file has moved columns, and one is renamed.
   await page.reload()
   await upload(page, 'october.csv', Buffer.from('revenue,Item,Region\n70,Chair,West\n5,Desk,East'))
-  await button(page, 'Recipes').click()
+  await tool(page, 'Recipes')
   await expect(recipes).toContainText('Product is missing')
   await expect(recipes.getByRole('button', { name: 'Download .json' })).toBeDisabled()
   await recipes.getByRole('combobox').selectOption({ label: 'Use Item' })
@@ -545,7 +624,7 @@ test('saves a recipe and repeats it on another file', async ({ page }) => {
   await recipes.getByRole('button', { name: 'Show in sheet' }).click()
   await expect(page.getByText('1 of 2 rows')).toBeVisible()
 
-  await button(page, 'Recipes').click()
+  await tool(page, 'Recipes')
   await recipes.getByRole('button', { name: 'Delete recipe' }).click()
   await recipes.getByRole('button', { name: 'Delete “Monthly West”' }).click()
   await expect(recipes).toContainText('No recipes yet')
@@ -555,7 +634,7 @@ test('cleans columns, undoes it, and repeats it from a recipe', async ({ page })
   const clean = page.getByRole('dialog', { name: 'Clean' })
   const messy = 'Name,Pay\n  ann lee ,"$1,200.50"\nbo roe,$30\nbo roe,$30\n'
   await upload(page, 'messy.csv', Buffer.from(messy))
-  await button(page, 'Clean').click()
+  await tool(page, 'Clean')
   await expect(clean).toContainText('Will change 1 cell.')
   await clean.getByRole('button', { name: 'Apply' }).click()
   await expect(clean.getByRole('status')).toHaveText('Changed 1 cell.')
@@ -584,7 +663,7 @@ test('cleans columns, undoes it, and repeats it from a recipe', async ({ page })
   await button(page, 'Save').click()
   await page.reload()
   await upload(page, 'next.csv', Buffer.from(messy))
-  await button(page, 'Recipes').click()
+  await tool(page, 'Recipes')
   await button(page, 'Show in sheet').click()
   await expect(page.locator('.count')).toHaveText('2 rows')
   await expect(page.getByRole('cell', { name: 'ann lee', exact: true })).toBeVisible()
@@ -596,7 +675,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`keeps the Clean panel readable in the ${theme} theme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme })
     await button(page, 'Try sample data').click()
-    await button(page, 'Clean').click()
+    await tool(page, 'Clean')
     await page.getByRole('dialog').getByRole('button', { name: 'Change case' }).click()
     // The preview is drawn a moment after the choice.
     await expect(page.getByRole('columnheader', { name: 'After' })).toBeVisible()
@@ -668,14 +747,14 @@ test('calculates a column, then summarizes it by group', async ({ page }) => {
   await upload(page, 'sales.csv', Buffer.from('Region,Revenue,Cost\nWest,30,10\nEast,20,5\nWest,12,2'))
   await pickColumn(page, 'Revenue')
   await pickColumn(page, 'Cost')
-  await button(page, 'Calculate').click()
+  await tool(page, 'Calculate')
   await calculate.getByLabel('Calculation').selectOption('-')
   await expect(calculate.getByRole('row', { name: '30 | 10 20' })).toBeVisible()
   await calculate.getByRole('button', { name: 'Apply' }).click()
   await expect(calculate.getByRole('status')).toContainText('Added 1 column.')
   await calculate.getByRole('button', { name: 'Close' }).click()
 
-  await button(page, 'Summarize').click()
+  await tool(page, 'Summarize')
   await summary.getByLabel('Use Region').selectOption('group')
   await summary.getByLabel('Use Revenue − Cost').selectOption('sum')
   await summary.getByLabel('Use Revenue', { exact: true }).selectOption('')
@@ -693,7 +772,7 @@ test('looks values up in another sheet, then in another file', async ({ page }) 
   XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([['ID', 'Name'], ['1', 'Ann'], ['2', 'Bo']]), 'Customers')
   await upload(page, 'shop.xlsx', XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }))
 
-  await button(page, 'Calculate').click()
+  await tool(page, 'Calculate')
   await button(page, 'Look up from another sheet').click()
   await expect(lookup.getByRole('status')).toHaveText('Found 2 of 3 rows. Not found, and left blank: 9.')
   await expect(lookup.getByRole('row', { name: '2 Bo' })).toBeVisible()
@@ -722,7 +801,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`keeps the Look up panel readable in the ${theme} theme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme })
     await upload(page, 'report.xlsx', workbook())
-    await button(page, 'Calculate').click()
+    await tool(page, 'Calculate')
     await button(page, 'Look up from another sheet').click()
     await expect(page.getByLabel('In its column')).toBeVisible()
     expect(await page.evaluate(lowContrast, ['.lookup-setup label', '.lookup-setup legend', '.lookup-take', '.examples p', '.output footer span'])).toEqual([])
@@ -882,7 +961,8 @@ test('shows several files side by side', async ({ page }) => {
   await expect(page.getByRole('table')).toHaveCount(3)
 
   // Values can be looked up in the other open files.
-  await july.getByRole('button', { name: 'Calculate', exact: true }).click()
+  await july.getByRole('button', { name: 'Tools', exact: true }).click()
+  await button(page, 'Calculate').click()
   await button(page, 'Look up from another sheet').click()
   await expect(page.getByLabel('Look in').getByRole('option', { name: /^may\.csv, / })).toHaveCount(1)
   await page.getByRole('dialog', { name: 'Look up' }).getByRole('button', { name: 'Close' }).click()

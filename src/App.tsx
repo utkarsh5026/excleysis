@@ -4,6 +4,7 @@ import { CellReader } from './CellReader'
 import type { OpenCell } from './CellText'
 import { CleanPanel, type Mode } from './CleanPanel'
 import { carryView, stepLabel, type CleanStep } from './clean'
+import { useColumnClick } from './columnClick'
 import { ColumnMenu } from './ColumnMenu'
 import { ColumnRail } from './ColumnRail'
 import { ConvertPanel } from './ConvertPanel'
@@ -23,7 +24,8 @@ import { savedSettings, saveSettings, type Settings } from './settings'
 import { SettingsPanel } from './SettingsPanel'
 import { SummaryPanel } from './SummaryPanel'
 import { ThemeButton } from './ThemeButton'
-import { describeNumbers, emptyView, extract, plural, serialToIso, toTsv, visibleRows, type Filter, type Table, type View } from './table'
+import { columnText, describeNumbers, emptyView, extract, plural, serialToIso, toTsv, visibleRows, type Filter, type Table, type View } from './table'
+import { ToolsMenu } from './ToolsMenu'
 import { WhatsNewButton } from './WhatsNew'
 import type { Widths } from './widths'
 
@@ -437,9 +439,11 @@ function Sheet({ fileName, tab, sheets, busy, compact, settings, onSettings, onC
   const { table, view, flipped = false, widths = NO_WIDTHS, order = NO_ORDER } = tab
   const Layout = flipped ? FlippedGrid : Grid
   const [adjusting, setAdjusting] = useState<DOMRect | null>(null)
-  const [railPick, setRail] = useState<boolean | null>(null)
-  // Until someone chooses, the column list shows where there is room for it.
-  const rail = railPick ?? !compact
+  const [tooling, setTooling] = useState<DOMRect | null>(null)
+  // With little width the column list covers the sheet, so there it opens only when asked.
+  const [railOver, setRailOver] = useState(false)
+  const rail = compact ? railOver : settings.sidebar
+  const setRail = (open: boolean) => (compact ? setRailOver(open) : onSettings({ ...settings, sidebar: open }))
   const [menu, setMenu] = useState<{ col: number; anchor: DOMRect } | null>(null)
   const [reading, setReading] = useState<OpenCell | null>(null)
   const [reveal, setReveal] = useState<{ col: number } | null>(null)
@@ -449,7 +453,9 @@ function Sheet({ fileName, tab, sheets, busy, compact, settings, onSettings, onC
   const [looking, setLooking] = useState<{ col: number | null } | null>(null)
   const [summing, setSumming] = useState(false)
   const [recipes, setRecipes] = useState(false)
-  const [copied, setCopied] = useState('')
+  /** What was just copied, with its column if it was a single one. */
+  const [copied, setCopied] = useState<{ text: string; col: number | null } | null>(null)
+  const copiedTimer = useRef(0)
   const lastRow = useRef(0)
 
   const set = (patch: Partial<View>) => onChange({ view: { ...view, ...patch } })
@@ -494,15 +500,31 @@ function Sheet({ fileName, tab, sheets, busy, compact, settings, onSettings, onC
   }
   const keep = (col: number, text: string) => set({ filters: [...filters.filter((f) => f.col !== col), { col, kind: 'values', values: [text] }] })
   const label = filters.flatMap((f) => (f.kind === 'values' && f.values.length === 1 && f.values[0] ? f.values : [])).join(', ') || `${tab.name} pull-out`
-  const copy = async () => {
+  const toClipboard = async (text: string, done: string, col: number | null = null) => {
+    let said = { text: done, col }
     try {
-      await navigator.clipboard.writeText(toTsv(extract(table, outCols, outRows)))
-      setCopied('Copied')
+      await navigator.clipboard.writeText(text)
     } catch {
-      setCopied('Copy was blocked')
+      said = { text: 'The browser blocked copying', col: null }
     }
-    setTimeout(() => setCopied(''), 1800)
+    setCopied(said)
+    clearTimeout(copiedTimer.current)
+    copiedTimer.current = window.setTimeout(() => setCopied(null), 1800)
   }
+  const copy = () => toClipboard(toTsv(extract(table, outCols, outRows)), `Copied ${plural(outCols.length, 'column')}, ${plural(outRows.length, 'row')}`)
+  const copyColumn = (c: number) => toClipboard(columnText(table.columns[c], outRows), `Copied ${plural(outRows.length, 'value')} from ${table.columns[c].name}`, c)
+  const onName = useColumnClick(copyColumn, pickColumn)
+  const onRailName = useColumnClick(
+    (c) => {
+      setReveal({ col: c })
+      void copyColumn(c)
+    },
+    (c) => {
+      setReveal({ col: c })
+      pickColumn(c)
+    },
+  )
+  const selected = picks.length > 0 || view.rowPicks.length > 0
 
   const chip = (key: string, text: string, drop: () => void): ReactNode => (
     <button key={key} className="chip" aria-label={`Remove: ${text}`} onClick={drop}>
@@ -513,53 +535,16 @@ function Sheet({ fileName, tab, sheets, busy, compact, settings, onSettings, onC
 
   return (
     <div className="sheet">
-      {rail && (
-        <ColumnRail
-          table={table}
-          order={all}
-          picks={view.picks}
-          onPick={(c) => {
-            pickColumn(c)
-            setReveal({ col: c })
-          }}
-          onPickAll={(next) => set({ picks: next })}
-        />
-      )}
-      <div className="sheet-main">
-        <div className="tools">
-          <button className="plain" aria-pressed={rail} onClick={() => setRail(!rail)}>
-            Columns
-          </button>
-          <label className="search">
-            <Icon name="search" />
-            <input type="search" aria-label="Find in sheet" placeholder="Find in sheet" value={view.query} onChange={(e) => set({ query: e.target.value })} />
-          </label>
-          {filters.map((f) => chip(`f${f.col}`, chipText(table, f), () => set({ filters: filters.filter((x) => x !== f) })))}
-          {view.rowPicks.length > 0 && chip('rows', `${plural(view.rowPicks.length, 'row')} picked by hand`, () => set({ rowPicks: [] }))}
-          <span className="count" role="status">
-            {busy || (rows.length === table.rowCount ? plural(rows.length, 'row') : `${rows.length.toLocaleString('en-US')} of ${plural(table.rowCount, 'row')}`)}
-          </span>
-          {last && (
-            <button className="plain" data-tip={last} onClick={undo}>
-              Undo change
-            </button>
-          )}
-          {tab.sheet !== null && (
-            <label className="header-row" data-tip="0 means the sheet has no headers">
-              Headers in row
-              <input key={table.headerRow} type="number" min={0} defaultValue={table.headerRow} onBlur={(e) => e.target.value !== '' && Number(e.target.value) !== table.headerRow && onHeader(Math.max(0, Math.floor(Number(e.target.value))))} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
-            </label>
-          )}
-          {!flipped && table.columns.some((c) => Object.hasOwn(widths, c.name)) && (
-            <button className="plain" data-tip="Put every column back to its first width" onClick={() => onChange({ widths: NO_WIDTHS })}>
-              Reset widths
-            </button>
-          )}
-          {all.some((c, i) => c !== i) && (
-            <button className="plain" data-tip="Put the columns back in the order they came in" onClick={() => onChange({ order: NO_ORDER })}>
-              Reset order
-            </button>
-          )}
+      <div className="tools" role="toolbar" aria-label="Sheet tools">
+        <button className="plain with-icon" aria-pressed={rail} data-tip={rail ? 'Close the column list' : 'Open the column list'} onClick={() => setRail(!rail)}>
+          <Icon name="sidebar" />
+          Columns
+        </button>
+        <label className="search">
+          <Icon name="search" />
+          <input type="search" aria-label="Find in sheet" placeholder="Find in sheet" value={view.query} onChange={(e) => set({ query: e.target.value })} />
+        </label>
+        <div className="tools-view">
           <button className="plain" aria-pressed={flipped} data-tip="Show column names down the side and each row as a column. Easier to read when a sheet is very wide." onClick={() => onChange({ flipped: !flipped })}>
             Flip
           </button>
@@ -570,7 +555,7 @@ function Sheet({ fileName, tab, sheets, busy, compact, settings, onSettings, onC
             className="plain"
             aria-haspopup="dialog"
             aria-expanded={!!adjusting}
-            data-tip="Row spacing, column width, text size, gridlines, frozen columns and more"
+            data-tip="Row spacing, column width, text size, gridlines, frozen columns, header row and more"
             // Otherwise this press closes the open panel, and the click right after it opens it again.
             onPointerDown={(e) => adjusting && e.stopPropagation()}
             onClick={(e) => setAdjusting(adjusting ? null : e.currentTarget.getBoundingClientRect())}
@@ -578,57 +563,115 @@ function Sheet({ fileName, tab, sheets, busy, compact, settings, onSettings, onC
             Settings
           </button>
         </div>
-        {!table.columns.length || !table.rowCount ? (
-          <p className="loading">This sheet has no rows.</p>
-        ) : (
-          <>
-            <Layout table={table} rows={rows} cols={cols} view={view} settings={settings} widths={widths} reveal={reveal} onPickColumn={pickColumn} onPickRow={pickRow} onMenu={(col, anchor) => setMenu({ col, anchor })} onKeep={keep} onOpen={setReading} onResize={(c, width) => onChange({ widths: { ...widths, [table.columns[c].name]: width } })} onMove={move} />
-            {!rows.length && (
-              <p className="none">
-                Nothing matches.{' '}
-                <button className="link" onClick={() => set({ filters: [], query: '' })}>
-                  Clear search and filters
-                </button>
-              </p>
-            )}
-          </>
-        )}
-        <section className="bar" aria-label="Selection">
-          <div className="bar-text">
-            <strong>
-              {picks.length ? plural(picks.length, 'column') : 'All columns'}, {plural(outRows.length, 'row')}
-            </strong>
-            <span data-full="">{facts.length ? facts.slice(0, 3).join('; ') : picks.length ? picks.map((c) => table.columns[c].name).join(', ') : 'Click a column name to highlight it, or a row number to pick that row.'}</span>
-          </div>
-          {picks.length > 0 && (
-            <button className="outline" onClick={() => set({ onlyPicks: !view.onlyPicks })}>
-              {view.onlyPicks ? 'Show all columns' : 'Hide the rest'}
-            </button>
-          )}
-          <button className="outline" disabled={!outRows.length} onClick={copy}>
-            {copied || 'Copy'}
+        <div className="tools-data">
+          <button className="plain with-icon" aria-haspopup="dialog" aria-expanded={!!tooling} onPointerDown={(e) => tooling && e.stopPropagation()} onClick={(e) => setTooling(tooling ? null : e.currentTarget.getBoundingClientRect())}>
+            Tools
+            <Icon name="down" />
           </button>
-          <button className="outline" disabled={!outRows.length} onClick={() => onPullOut(extract(table, outCols, outRows), label)}>
-            Pull out
+          <button className="outline" disabled={!outRows.length} data-tip={selected ? 'Copy what is selected' : 'Copy the whole sheet, as filtered'} onClick={copy}>
+            Copy
           </button>
-          <button className="outline" disabled={!table.rowCount} onClick={() => setCleaning({ mode: 'clean', cols: picks.length ? picks : null })}>
-            Clean
-          </button>
-          <button className="outline" disabled={!table.rowCount} onClick={() => setCleaning({ mode: 'calculate', cols: picks.length ? picks : null })}>
-            Calculate
-          </button>
-          <button className="outline" disabled={!outRows.length} onClick={() => setSumming(true)}>
-            Summarize
-          </button>
-          <button className="outline" onClick={() => setRecipes(true)}>
-            Recipes
-          </button>
-          <button className="solid" disabled={!outRows.length} onClick={() => setConverting(true)}>
-            Convert
-          </button>
-        </section>
+        </div>
+        <button className="solid" disabled={!outRows.length} onClick={() => setConverting(true)}>
+          Convert
+        </button>
       </div>
-      {adjusting && <SettingsPanel settings={settings} anchor={adjusting} flipped={flipped} onChange={onSettings} onClose={() => setAdjusting(null)} />}
+      <div className="status">
+        <span className="count" role="status">
+          {busy || (rows.length === table.rowCount ? plural(rows.length, 'row') : `${rows.length.toLocaleString('en-US')} of ${plural(table.rowCount, 'row')}`)}
+        </span>
+        {filters.map((f) => chip(`f${f.col}`, chipText(table, f), () => set({ filters: filters.filter((x) => x !== f) })))}
+        {view.rowPicks.length > 0 && chip('rows', `${plural(view.rowPicks.length, 'row')} picked by hand`, () => set({ rowPicks: [] }))}
+        <section className="selection" aria-label="Selection">
+          {selected ? (
+            <>
+              <strong>
+                {picks.length ? plural(picks.length, 'column') : 'All columns'}, {plural(outRows.length, 'row')}
+              </strong>
+              <span data-full="">{facts.length ? facts.slice(0, 3).join('; ') : picks.map((c) => table.columns[c].name).join(', ')}</span>
+            </>
+          ) : (
+            <span data-full="">Click a column name to copy it, or double-click to select it</span>
+          )}
+        </section>
+        {picks.length > 0 && (
+          <button className="link" onClick={() => set({ onlyPicks: !view.onlyPicks })}>
+            {view.onlyPicks ? 'Show all columns' : 'Hide the rest'}
+          </button>
+        )}
+        {selected && (
+          <button className="link" onClick={() => set({ picks: [], rowPicks: [], onlyPicks: false })}>
+            Clear selection
+          </button>
+        )}
+        {last && (
+          <button className="link" data-tip={last} onClick={undo}>
+            Undo change
+          </button>
+        )}
+      </div>
+      <div className="sheet-body">
+        {rail && (
+          <ColumnRail
+            table={table}
+            order={all}
+            picks={view.picks}
+            onName={onRailName}
+            onPick={(c) => {
+              pickColumn(c)
+              setReveal({ col: c })
+            }}
+            onPickAll={(next) => set({ picks: next })}
+            onClose={() => setRail(false)}
+          />
+        )}
+        <div className="sheet-main">
+          {!table.columns.length || !table.rowCount ? (
+            <p className="loading">This sheet has no rows.</p>
+          ) : (
+            <>
+              <Layout table={table} rows={rows} cols={cols} view={view} settings={settings} widths={widths} reveal={reveal} copied={copied?.col ?? null} onName={onName} onPickRow={pickRow} onMenu={(col, anchor) => setMenu({ col, anchor })} onKeep={keep} onOpen={setReading} onResize={(c, width) => onChange({ widths: { ...widths, [table.columns[c].name]: width } })} onMove={move} />
+              {!rows.length && (
+                <p className="none">
+                  Nothing matches.{' '}
+                  <button className="link" onClick={() => set({ filters: [], query: '' })}>
+                    Clear search and filters
+                  </button>
+                </p>
+              )}
+            </>
+          )}
+          <div className="toast" role="status">
+            {copied && <p>{copied.text}</p>}
+          </div>
+        </div>
+      </div>
+      {tooling && (
+        <ToolsMenu
+          anchor={tooling}
+          onClose={() => setTooling(null)}
+          tools={[
+            { name: 'Clean', about: 'Fix spaces, case, dates, blanks and duplicates', disabled: !table.rowCount, run: () => setCleaning({ mode: 'clean', cols: picks.length ? picks : null }) },
+            { name: 'Calculate', about: 'Add a column worked out from others', disabled: !table.rowCount, run: () => setCleaning({ mode: 'calculate', cols: picks.length ? picks : null }) },
+            { name: 'Summarize', about: 'Group rows and total them, like a pivot table', disabled: !outRows.length, run: () => setSumming(true) },
+            { name: 'Pull out', about: 'Open what is selected or in view as a new tab', disabled: !outRows.length, run: () => onPullOut(extract(table, outCols, outRows), label) },
+            { name: 'Recipes', about: 'Repeat saved steps on this sheet', run: () => setRecipes(true) },
+          ]}
+        />
+      )}
+      {adjusting && (
+        <SettingsPanel
+          settings={settings}
+          anchor={adjusting}
+          flipped={flipped}
+          headerRow={tab.sheet === null ? null : table.headerRow}
+          onHeader={onHeader}
+          onResetWidths={!flipped && table.columns.some((c) => Object.hasOwn(widths, c.name)) ? () => onChange({ widths: NO_WIDTHS }) : undefined}
+          onResetOrder={all.some((c, i) => c !== i) ? () => onChange({ order: NO_ORDER }) : undefined}
+          onChange={onSettings}
+          onClose={() => setAdjusting(null)}
+        />
+      )}
       {reading && <CellReader table={table} cell={reading} onKeep={keep} onClose={() => setReading(null)} />}
       {menu && (
         <ColumnMenu
@@ -645,6 +688,11 @@ function Sheet({ fileName, tab, sheets, busy, compact, settings, onSettings, onC
             setReveal({ col: menu.col })
           }}
           onChange={set}
+          onCopy={() => {
+            setMenu(null)
+            void copyColumn(menu.col)
+          }}
+          onSelect={() => pickColumn(menu.col)}
           onClean={() => {
             setMenu(null)
             setCleaning({ mode: 'clean', cols: [menu.col] })
